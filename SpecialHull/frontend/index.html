@@ -1,0 +1,1610 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DNV 专项船体结构规范校核系统 - Special Hull Structures</title>
+    <!-- 全局纯白扁平化基础样式 (与 BottomSlamming 100% 对齐) -->
+    <link rel="stylesheet" href="css/style.css?v=20261117_v4">
+    <!-- KaTeX 基础样式 (公式排版) -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+</head>
+
+<body>
+
+    <!-- 顶部应用栏 -->
+    <header class="top-header">
+        <div class="brand-box">
+            <span class="brand-icon">⚓</span>
+            <div>
+                <div class="brand-title">DNV 专项船体结构规范校核系统</div>
+                <div class="brand-subtitle">规范依据: DNV-RU-SHIP Pt.3 Ch.10 Sec.6 [1]~[9] </div>
+            </div>
+        </div>
+
+        <div class="header-actions">
+            <button id="btn-calc" class="btn btn-success" onclick="runCurrentCalculation()" title="对当前选项卡执行实时规范校核计算">
+                ⚡ 立即校核计算
+            </button>
+            <button id="btn-download-tpl" class="btn btn-outline" onclick="downloadSubmoduleTemplate()"
+                title="下载当前子功能的标准 Excel 填报模板">
+                📥 下载 Excel 模板
+            </button>
+            <button id="btn-upload-file" class="btn btn-outline" onclick="triggerBatchUpload()"
+                title="上传填好的 Excel 批量计算当前子功能">
+                📂 导入 Excel 批量计算
+            </button>
+            <input type="file" id="batch-file-input" accept=".xlsx,.xls,.csv" style="display:none;"
+                onchange="handleBatchFileInput(this)">
+            <button id="btn-export-excel" class="btn btn-outline" onclick="exportBatchResults()"
+                title="导出当前子模块批量计算结果为 Excel" disabled>
+                📊 导出计算结果
+            </button>
+            <button id="btn-reset" class="btn btn-outline" onclick="resetCurrentForm()" title="恢复当前子模块为系统默认参数">
+                🔄 恢复默认
+            </button>
+            <span id="service-status" class="status-pill">● 服务运行中 (Port 8018)</span>
+        </div>
+    </header>
+
+    <!-- 主工作区容器 -->
+    <main class="app-container">
+
+        <!-- 母型船主尺度全局快速同步条 -->
+        <div class="global-sync-bar">
+            <div class="sync-inputs">
+                <span style="font-weight:700; color:#1e293b; margin-right:4px;">🚢 母型船主尺度:</span>
+                <div class="sync-item"><label>L (m):</label><input type="number" id="sync-L" value="200.0" step="1">
+                </div>
+                <div class="sync-item"><label>B (m):</label><input type="number" id="sync-B" value="32.2" step="0.1">
+                </div>
+                <div class="sync-item"><label>T_sc (m):</label><input type="number" id="sync-TSC" value="11.5"
+                        step="0.1"></div>
+                <div class="sync-item"><label>Cb:</label><input type="number" id="sync-Cb" value="0.80" step="0.01">
+                </div>
+                <div class="sync-item"><label>ReH (N/mm²):</label><input type="number" id="sync-ReH" value="235.0"
+                        step="5"></div>
+                <div class="sync-item"><label>k (材料系数):</label><input type="number" id="sync-k" value="1.000"
+                        step="0.001" style="width:72px;"
+                        title="依据 DNV Pt.3 Ch.3 Sec.1 [2.2] Table 2 自动根据 ReH 插值计算，也可手动设定"></div>
+                <div class="sync-item"><label>tc (mm):</label><input type="number" id="sync-tc" value="1.5" step="0.5">
+                </div>
+            </div>
+            <div>
+                <button type="button" id="btn-sync-all" class="btn btn-sm btn-outline" style="font-weight:600;">⚡
+                    一键同步至各子模块</button>
+            </div>
+        </div>
+
+        <!-- 8 大专项子模块顶置横向导航切换选项卡 (对齐 BottomSlamming 风格) -->
+        <div class="nav-tabs">
+            <button class="nav-tab-item active" data-tab="stem-breasthook" onclick="switchTab('stem-breasthook')">
+                <span class="nav-num">①</span>
+                <span>首柱与制荡隔板</span>
+            </button>
+            <button class="nav-tab-item" data-tab="propeller-post" onclick="switchTab('propeller-post')">
+                <span class="nav-num">②</span>
+                <span>螺旋桨柱与轴包</span>
+            </button>
+            <button class="nav-tab-item" data-tab="sea-chest" onclick="switchTab('sea-chest')">
+                <span class="nav-num">③</span>
+                <span>海底门箱结构</span>
+            </button>
+            <button class="nav-tab-item" data-tab="thruster-tunnel" onclick="switchTab('thruster-tunnel')">
+                <span class="nav-num">④</span>
+                <span>侧推器筒体</span>
+            </button>
+            <button class="nav-tab-item" data-tab="machinery-foundation" onclick="switchTab('machinery-foundation')">
+                <span class="nav-num">⑤</span>
+                <span>机械设备基座</span>
+            </button>
+            <button class="nav-tab-item" data-tab="box-cooler" onclick="switchTab('box-cooler')">
+                <span class="nav-num">⑥</span>
+                <span>箱式冷却器</span>
+            </button>
+            <button class="nav-tab-item" data-tab="berthing-impact" onclick="switchTab('berthing-impact')">
+                <span class="nav-num">⑦</span>
+                <span>靠泊撞击校核</span>
+            </button>
+            <button class="nav-tab-item" data-tab="wave-breaker" onclick="switchTab('wave-breaker')">
+                <span class="nav-num">⑧</span>
+                <span>首部防浪墙/破浪板</span>
+            </button>
+        </div>
+
+        <!-- =================================================================== -->
+        <!-- Tab 1: 首柱与制荡隔板 (Stem & Breasthook)                           -->
+        <!-- =================================================================== -->
+        <section class="tab-pane active" id="pane-stem-breasthook">
+            <div class="split-workspace">
+                <div class="workspace-col-left">
+                    <form id="form-stem-breasthook" class="param-form">
+                        <div class="card">
+                            <div class="card-header">
+                                <span class="card-title">【1. 几何尺度与布置参数】</span>
+                                <button type="button" class="btn-help-icon"
+                                    onclick="openSchematicModal('stem-breasthook')"
+                                    title="查看首柱与制荡隔板规范设计图解 (DNV Pt.3 Ch.10 Sec.6 [1]~[2])">?</button>
+                            </div>
+                            <div class="card-body">
+                                <div class="form-grid">
+                                    <div class="form-group">
+                                        <label class="form-label" for="s1-L">
+                                            规范船长 L (m):
+                                            <button type="button" class="btn-help-icon"
+                                                onclick="openSchematicModal('stem-breasthook')"
+                                                title="查看规范定义">?</button>
+                                        </label>
+                                        <input type="number" id="s1-L" name="L" class="form-control" value="200.0"
+                                            step="1" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s1-S_B">
+                                            隔板垂直间距 S_B (m):
+                                            <button type="button" class="btn-help-icon"
+                                                onclick="openSchematicModal('stem-breasthook')"
+                                                title="查看规范要求 S_B <= 2.0m (球艏处 <= 2.5m)">?</button>
+                                        </label>
+                                        <input type="number" id="s1-S_B" name="S_B" class="form-control" value="1.8"
+                                            step="0.1" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s1-s">隔板骨材间距 s (mm):</label>
+                                        <input type="number" id="s1-s" name="s" class="form-control" value="800.0"
+                                            step="10" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s1-stem_type">首柱结构型式:</label>
+                                        <select id="s1-stem_type" name="stem_type" class="form-control">
+                                            <option value="plate" selected>板焊首柱 (Plate stem)</option>
+                                            <option value="bar">实心棒首柱 (Bar stem)</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card">
+                            <div class="card-header">
+                                <span class="card-title">【2. 实选构件与材料强度】</span>
+                                <button type="button" class="btn-help-icon"
+                                    onclick="openSchematicModal('stem-breasthook')" title="查看板厚与实心棒横截面要求">?</button>
+                            </div>
+                            <div class="card-body">
+                                <div class="form-grid">
+                                    <div class="form-group">
+                                        <label class="form-label" for="s1-ReH">屈服极限 ReH (N/mm²):</label>
+                                        <input type="number" id="s1-ReH" name="ReH" class="form-control" value="235.0"
+                                            step="5" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s1-k">材料系数 k:</label>
+                                        <input type="number" id="s1-k" name="k" class="form-control" value="1.000"
+                                            step="0.001" title="DNV Table 2 材料系数">
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s1-t_corr">腐蚀裕量 tc (mm):</label>
+                                        <input type="number" id="s1-t_corr" name="t_corr" class="form-control"
+                                            value="1.5" step="0.5" required>
+                                    </div>
+                                    <div class="form-group" id="group-s1-plate">
+                                        <label class="form-label" for="s1-t_plate">板首柱实选毛厚 (mm):</label>
+                                        <input type="number" id="s1-t_plate" name="t_plate_stem_actual_gross"
+                                            class="form-control" value="22.0" step="0.5" placeholder="选填">
+                                    </div>
+                                    <div class="form-group" id="group-s1-bar" style="display:none;">
+                                        <label class="form-label" for="s1-A_b">棒首柱实选截面积 (cm²):</label>
+                                        <input type="number" id="s1-A_b" name="A_b_actual" class="form-control"
+                                            value="250.0" step="5" placeholder="选填">
+                                    </div>
+                                    <div class="form-group col-span-2">
+                                        <label class="form-label" for="s1-t_w">水平隔板实选毛厚 (mm):</label>
+                                        <input type="number" id="s1-t_w" name="t_w_actual_gross" class="form-control"
+                                            value="14.0" step="0.5" placeholder="选填">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                    </form>
+
+                    <!-- 批量计算卡片：首柱与制荡隔板 Excel 批量校核 (强制位于左侧列最底部) -->
+                    <div class="card">
+                        <div class="card-header"><span class="card-title">【📊 首柱与制荡隔板 Excel 批量校核】</span></div>
+                        <div class="card-body">
+                            <div class="drop-zone" id="drop-zone-stem-breasthook"
+                                onclick="triggerBatchUpload('stem-breasthook')">
+                                <div style="font-size: 24px; margin-bottom: 6px;">📥</div>
+                                <div style="font-weight: 600; color: #1e293b;">点击或拖拽 Excel 表格至此处批量计算首柱与制荡隔板</div>
+                            </div>
+                            <div
+                                style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                                <div id="batch-status-stem-breasthook"
+                                    style="margin-bottom: 0; font-weight: 600; font-size: 13px; display: none;"></div>
+                                <div class="batch-view-toggle" id="batch-toggle-stem-breasthook"
+                                    style="display:none; gap:6px;">
+                                    <button type="button" class="btn btn-sm btn-primary btn-toggle-transposed"
+                                        data-tab="stem-breasthook" style="font-size:11.5px; padding:2px 8px;">🔄 转置对比表
+                                        (推荐)</button>
+                                    <button type="button" class="btn btn-sm btn-outline btn-toggle-flat"
+                                        data-tab="stem-breasthook" style="font-size:11.5px; padding:2px 8px;">📋
+                                        标准宽表</button>
+                                </div>
+                            </div>
+                            <div class="batch-table-wrapper" id="batch-table-wrapper-stem-breasthook"
+                                style="display: none;">
+                                <table class="batch-table" id="batch-table-stem-breasthook">
+                                    <thead id="batch-thead-stem-breasthook"></thead>
+                                    <tbody id="batch-tbody-stem-breasthook"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="workspace-col-right">
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">【首柱与隔板校核结论】</span>
+                            <div class="result-header-actions">
+                                <button class="btn btn-sm btn-outline btn-export-md" data-tab="stem-breasthook"
+                                    title="导出 Markdown 规范计算书">📄 导出 Markdown</button>
+                                <button class="btn btn-sm btn-outline btn-export-docx" data-tab="stem-breasthook"
+                                    title="导出专业 Word 规范计算书">📑 导出 Word</button>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <div id="result-summary-stem-breasthook" class="result-badge">
+                                💡 请点击上方“⚡ 立即校核计算”或导入 Excel 批量分析
+                            </div>
+
+                            <div class="sub-tabs-bar">
+                                <button class="sub-tab-btn active" data-target="report-stem-breasthook">📝
+                                    规范计算书</button>
+                                <button class="sub-tab-btn" data-target="metrics-stem-breasthook">📊 关键指标表格</button>
+                            </div>
+
+                            <div id="report-stem-breasthook" class="sub-tab-content active">
+                                <div id="report-container-stem-breasthook" class="markdown-body"
+                                    style="padding: 14px; background: #fafafa; border: 1px solid #e2e8f0; border-radius: 6px; min-height: 280px; overflow-x: auto;">
+                                    <div style="color: #64748b; font-style: italic;">计算完成后将在此处呈现完整的 DNV 规范计算书与推导过程...
+                                    </div>
+                                </div>
+                            </div>
+                            <div id="metrics-stem-breasthook" class="sub-tab-content">
+                                <div id="table-container-stem-breasthook" style="margin-top: 8px;"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- =================================================================== -->
+        <!-- Tab 2: 螺旋桨柱与轴包 (Propeller Post & Shaft Boss)                 -->
+        <!-- =================================================================== -->
+        <section class="tab-pane" id="pane-propeller-post">
+            <div class="split-workspace">
+                <div class="workspace-col-left">
+                    <form id="form-propeller-post" class="param-form">
+                        <div class="card">
+                            <div class="card-header">
+                                <span class="card-title">【1. 尺度与制造工艺】</span>
+                                <button type="button" class="btn-help-icon"
+                                    onclick="openSchematicModal('propeller-post')"
+                                    title="查看螺旋桨柱与轴包规范标准 (DNV Pt.3 Ch.10 Sec.6 [3])">?</button>
+                            </div>
+                            <div class="card-body">
+                                <div class="form-grid">
+                                    <div class="form-group">
+                                        <label class="form-label" for="s2-L">规范船长 L (m):</label>
+                                        <input type="number" id="s2-L" name="L" class="form-control" value="200.0"
+                                            step="1" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s2-post_type">结构制造工艺:</label>
+                                        <select id="s2-post_type" name="post_type" class="form-control">
+                                            <option value="welded" selected>焊接型螺旋桨柱 (Welded)</option>
+                                            <option value="cast">铸钢件螺旋桨柱 (Cast steel)</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s2-dp">
+                                            螺旋桨轴颈外径 dp (mm):
+                                            <button type="button" class="btn-help-icon"
+                                                onclick="openSchematicModal('propeller-post')"
+                                                title="轴包厚度计算基准">?</button>
+                                        </label>
+                                        <input type="number" id="s2-dp" name="d_p" class="form-control" value="320.0"
+                                            step="10" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s2-sole_piece">舵托支承形式:</label>
+                                        <select id="s2-sole_piece" name="has_sole_piece" class="form-control">
+                                            <option value="true" selected>设有舵托支承 (With sole piece)</option>
+                                            <option value="false">无舵托悬臂式 (Without sole piece, 模数折减15%)</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card">
+                            <div class="card-header">
+                                <span class="card-title">【2. 实选尺寸与剖面模数】</span>
+                                <button type="button" class="btn-help-icon"
+                                    onclick="openSchematicModal('propeller-post')" title="查看轴包厚度与舵托剖面模数校核">?</button>
+                            </div>
+                            <div class="card-body">
+                                <div class="form-grid">
+                                    <div class="form-group">
+                                        <label class="form-label" for="s2-t_boss">轴包实选毛厚 (mm):</label>
+                                        <input type="number" id="s2-t_boss" name="t_boss_actual_gross"
+                                            class="form-control" value="80.0" step="1" placeholder="选填">
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s2-Zx">舵托实选剖面模数 Zx (cm³):</label>
+                                        <input type="number" id="s2-Zx" name="Zx_actual" class="form-control"
+                                            value="3800.0" step="50" placeholder="选填">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                    </form>
+
+                    <!-- 批量计算卡片：螺旋桨柱与轴包 Excel 批量校核 (强制位于左侧列最底部) -->
+                    <div class="card">
+                        <div class="card-header"><span class="card-title">【📊 螺旋桨柱与轴包 Excel 批量校核】</span></div>
+                        <div class="card-body">
+                            <div class="drop-zone" id="drop-zone-propeller-post"
+                                onclick="triggerBatchUpload('propeller-post')">
+                                <div style="font-size: 24px; margin-bottom: 6px;">📥</div>
+                                <div style="font-weight: 600; color: #1e293b;">点击或拖拽 Excel 表格至此处批量计算螺旋桨柱与轴包</div>
+                            </div>
+                            <div
+                                style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                                <div id="batch-status-propeller-post"
+                                    style="margin-bottom: 0; font-weight: 600; font-size: 13px; display: none;"></div>
+                                <div class="batch-view-toggle" id="batch-toggle-propeller-post"
+                                    style="display:none; gap:6px;">
+                                    <button type="button" class="btn btn-sm btn-primary btn-toggle-transposed"
+                                        data-tab="propeller-post" style="font-size:11.5px; padding:2px 8px;">🔄 转置对比表
+                                        (推荐)</button>
+                                    <button type="button" class="btn btn-sm btn-outline btn-toggle-flat"
+                                        data-tab="propeller-post" style="font-size:11.5px; padding:2px 8px;">📋
+                                        标准宽表</button>
+                                </div>
+                            </div>
+                            <div class="batch-table-wrapper" id="batch-table-wrapper-propeller-post"
+                                style="display: none;">
+                                <table class="batch-table" id="batch-table-propeller-post">
+                                    <thead id="batch-thead-propeller-post"></thead>
+                                    <tbody id="batch-tbody-propeller-post"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="workspace-col-right">
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">【螺旋桨柱校核结论】</span>
+                            <div class="result-header-actions">
+                                <button class="btn btn-sm btn-outline btn-export-md" data-tab="propeller-post"
+                                    title="导出 Markdown 规范计算书">📄 导出 Markdown</button>
+                                <button class="btn btn-sm btn-outline btn-export-docx" data-tab="propeller-post"
+                                    title="导出专业 Word 规范计算书">📑 导出 Word</button>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <div id="result-summary-propeller-post" class="result-badge">
+                                💡 请点击上方“⚡ 立即校核计算”或导入 Excel 批量分析
+                            </div>
+
+                            <div class="sub-tabs-bar">
+                                <button class="sub-tab-btn active" data-target="report-propeller-post">📝 规范计算书</button>
+                                <button class="sub-tab-btn" data-target="metrics-propeller-post">📊 关键指标表格</button>
+                            </div>
+
+                            <div id="report-propeller-post" class="sub-tab-content active">
+                                <div id="report-container-propeller-post" class="markdown-body"
+                                    style="padding: 14px; background: #fafafa; border: 1px solid #e2e8f0; border-radius: 6px; min-height: 280px; overflow-x: auto;">
+                                    <div style="color: #64748b; font-style: italic;">计算完成后将在此处呈现完整的 DNV 规范计算书与推导过程...
+                                    </div>
+                                </div>
+                            </div>
+                            <div id="metrics-propeller-post" class="sub-tab-content">
+                                <div id="table-container-propeller-post" style="margin-top: 8px;"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- =================================================================== -->
+        <!-- Tab 3: 海底门箱结构 (Sea Chest)                                     -->
+        <!-- =================================================================== -->
+        <section class="tab-pane" id="pane-sea-chest">
+            <div class="split-workspace">
+                <div class="workspace-col-left">
+                    <form id="form-sea-chest" class="param-form">
+                        <div class="card">
+                            <div class="card-header">
+                                <span class="card-title">【1. 几何布置与吹扫压力】</span>
+                                <button type="button" class="btn-help-icon" onclick="openSchematicModal('sea-chest')"
+                                    title="查看海底门箱吹通超压 Po 与板厚/骨材规范标准 (DNV Pt.3 Ch.10 Sec.6 [4])">?</button>
+                            </div>
+                            <div class="card-body">
+                                <div class="form-grid">
+                                    <div class="form-group">
+                                        <label class="form-label" for="s3-b">
+                                            箱板短边/肋距 b (mm):
+                                            <button type="button" class="btn-help-icon"
+                                                onclick="openSchematicModal('sea-chest')" title="箱壁板格无支撑跨距">?</button>
+                                        </label>
+                                        <input type="number" id="s3-b" name="b" class="form-control" value="800.0"
+                                            step="10" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s3-s">扶强材间距 s (mm):</label>
+                                        <input type="number" id="s3-s" name="s" class="form-control" value="800.0"
+                                            step="10" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s3-l_bdg">骨材跨距 l_bdg (m):</label>
+                                        <input type="number" id="s3-l_bdg" name="l_bdg" class="form-control" value="2.5"
+                                            step="0.1" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s3-Po">
+                                            吹通超压 Po (bar):
+                                            <button type="button" class="btn-help-icon"
+                                                onclick="openSchematicModal('sea-chest')"
+                                                title="规范强制保底: Po >= 2.0 bar">?</button>
+                                        </label>
+                                        <input type="number" id="s3-Po" name="P_o" class="form-control" value="2.0"
+                                            step="0.1" min="2.0" required>
+                                    </div>
+                                    <div class="form-group col-span-2">
+                                        <label class="form-label" for="s3-L">规范船长 L (m):</label>
+                                        <input type="number" id="s3-L" name="L" class="form-control" value="200.0"
+                                            step="1" required>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card">
+                            <div class="card-header">
+                                <span class="card-title">【2. 构件截面参数与材料强度】</span>
+                                <button type="button" class="btn-help-icon"
+                                    onclick="openSchematicModal('stiffener_flange')" title="查看型材截面与防倾肘板规范解读">?</button>
+                            </div>
+                            <div class="card-body">
+                                <div class="form-grid">
+                                    <div class="form-group">
+                                        <label class="form-label" for="s3-ReH">屈服极限 ReH (N/mm²):</label>
+                                        <input type="number" id="s3-ReH" name="ReH" class="form-control" value="235.0"
+                                            step="5" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s3-k">材料系数 k:</label>
+                                        <input type="number" id="s3-k" name="k" class="form-control" value="1.000"
+                                            step="0.001" title="DNV Table 2 材料系数">
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s3-t_corr">腐蚀裕量 tc (mm):</label>
+                                        <input type="number" id="s3-t_corr" name="t_corr" class="form-control"
+                                            value="1.5" step="0.5" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s3-tact">箱壁实选毛厚 (mm):</label>
+                                        <input type="number" id="s3-tact" name="t_actual_gross" class="form-control"
+                                            value="16.0" step="0.5" placeholder="选填">
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s3-Zact">骨材实选模数 Z (cm³):</label>
+                                        <input type="number" id="s3-Zact" name="Z_actual" class="form-control"
+                                            value="350.0" step="10" placeholder="选填或点击下方推导">
+                                    </div>
+
+                                    <!-- 型材类型下拉选择 (球扁钢 / T型钢 / 角钢 / 扁钢) -->
+                                    <div class="form-group col-span-2">
+                                        <label class="form-label" for="s3-d-ptype">
+                                            骨材类型 (Profile Type):
+                                            <button type="button" class="btn-help-icon"
+                                                onclick="openSchematicModal('stiffener_flange')"
+                                                title="查看四种型材差异">?</button>
+                                        </label>
+                                        <select id="s3-d-ptype" class="form-control">
+                                            <option value="bulb" selected>球扁钢 (HP Bulb)</option>
+                                            <option value="tee">焊接T型钢 (Welded T)</option>
+                                            <option value="angle">角钢 (Angle/L)</option>
+                                            <option value="flat">扁钢 (Flat Bar)</option>
+                                        </select>
+                                    </div>
+
+                                    <!-- 独立翼缘面板尺寸容器 (选择焊接 T 型钢或角钢时动态显隐) -->
+                                    <div id="s3-flange-frame" class="flange-frame" style="display: none;">
+                                        <div
+                                            style="font-weight: 700; color: #1e40af; font-size: 13px; margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between;">
+                                            <span>📐 翼缘面板与防倾构件参数 (仅适用于焊接T型钢与角钢)</span>
+                                            <button type="button" class="btn-help-icon"
+                                                onclick="openSchematicModal('stiffener_flange')"
+                                                title="查看规范解读">?</button>
+                                        </div>
+                                        <div class="form-grid-3">
+                                            <div class="form-group">
+                                                <label class="form-label" for="s3-d-bf">面板宽度 bf (mm):</label>
+                                                <input type="number" id="s3-d-bf" class="form-control" value="100.0"
+                                                    step="5">
+                                            </div>
+                                            <div class="form-group">
+                                                <label class="form-label" for="s3-d-tf">面板净厚度 tf (mm):</label>
+                                                <input type="number" id="s3-d-tf" class="form-control" value="12.0"
+                                                    step="0.5">
+                                            </div>
+                                            <div class="form-group">
+                                                <label class="form-label" for="s3-d-tripping">是否设防倾肘板:</label>
+                                                <select id="s3-d-tripping" class="form-control">
+                                                    <option value="false" selected>否 (未设防倾肘板，按跨长屈曲折减)</option>
+                                                    <option value="true">是 (设防倾肘板，gamma=1.0)</option>
+                                                </select>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- 截面几何尺寸推导输入 (hw, tw, tp, phi_w) -->
+                                    <div class="form-group">
+                                        <label class="form-label" for="s3-d-hw">腹板高度 hw (mm):</label>
+                                        <input type="number" id="s3-d-hw" class="form-control" value="200.0" step="5">
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s3-d-tw">腹板净厚 tw (mm):</label>
+                                        <input type="number" id="s3-d-tw" class="form-control" value="10.0" step="0.5">
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s3-d-tp">带板净厚 tp (mm):</label>
+                                        <input type="number" id="s3-d-tp" class="form-control" value="12.0" step="0.5">
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s3-d-phi_w">腹板夹角 phi_w (°):</label>
+                                        <input type="number" id="s3-d-phi_w" class="form-control" value="90.0" step="1">
+                                    </div>
+
+                                    <div class="form-group col-span-2">
+                                        <button type="button" id="btn-derive-s3" class="btn btn-outline"
+                                            style="width:100%; font-weight:600;">
+                                            ⚡ 从截面尺寸推导实际剖面模数 Z
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                    </form>
+
+                    <!-- 批量计算卡片：海底门箱 Excel 批量校核 (强制位于左侧列最底部) -->
+                    <div class="card">
+                        <div class="card-header"><span class="card-title">【📊 海底门箱 Excel 批量校核】</span></div>
+                        <div class="card-body">
+                            <div class="drop-zone" id="drop-zone-sea-chest" onclick="triggerBatchUpload('sea-chest')">
+                                <div style="font-size: 24px; margin-bottom: 6px;">📥</div>
+                                <div style="font-weight: 600; color: #1e293b;">点击或拖拽 Excel 表格至此处批量计算海底门箱</div>
+                            </div>
+                            <div
+                                style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                                <div id="batch-status-sea-chest"
+                                    style="margin-bottom: 0; font-weight: 600; font-size: 13px; display: none;"></div>
+                                <div class="batch-view-toggle" id="batch-toggle-sea-chest"
+                                    style="display:none; gap:6px;">
+                                    <button type="button" class="btn btn-sm btn-primary btn-toggle-transposed"
+                                        data-tab="sea-chest" style="font-size:11.5px; padding:2px 8px;">🔄 转置对比表
+                                        (推荐)</button>
+                                    <button type="button" class="btn btn-sm btn-outline btn-toggle-flat"
+                                        data-tab="sea-chest" style="font-size:11.5px; padding:2px 8px;">📋 标准宽表</button>
+                                </div>
+                            </div>
+                            <div class="batch-table-wrapper" id="batch-table-wrapper-sea-chest" style="display: none;">
+                                <table class="batch-table" id="batch-table-sea-chest">
+                                    <thead id="batch-thead-sea-chest"></thead>
+                                    <tbody id="batch-tbody-sea-chest"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="workspace-col-right">
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">【海底门箱校核结论】</span>
+                            <div class="result-header-actions">
+                                <button class="btn btn-sm btn-outline btn-export-md" data-tab="sea-chest"
+                                    title="导出 Markdown 规范计算书">📄 导出 Markdown</button>
+                                <button class="btn btn-sm btn-outline btn-export-docx" data-tab="sea-chest"
+                                    title="导出专业 Word 规范计算书">📑 导出 Word</button>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <div id="result-summary-sea-chest" class="result-badge">
+                                💡 请点击上方“⚡ 立即校核计算”或导入 Excel 批量分析
+                            </div>
+
+                            <div class="sub-tabs-bar">
+                                <button class="sub-tab-btn active" data-target="report-sea-chest">📝 规范计算书</button>
+                                <button class="sub-tab-btn" data-target="metrics-sea-chest">📊 关键指标表格</button>
+                            </div>
+
+                            <div id="report-sea-chest" class="sub-tab-content active">
+                                <div id="report-container-sea-chest" class="markdown-body"
+                                    style="padding: 14px; background: #fafafa; border: 1px solid #e2e8f0; border-radius: 6px; min-height: 280px; overflow-x: auto;">
+                                    <div style="color: #64748b; font-style: italic;">计算完成后将在此处呈现完整的 DNV 规范计算书与推导过程...
+                                    </div>
+                                </div>
+                            </div>
+                            <div id="metrics-sea-chest" class="sub-tab-content">
+                                <div id="table-container-sea-chest" style="margin-top: 8px;"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- =================================================================== -->
+        <!-- Tab 4: 侧推器筒体 (Thruster Tunnel)                                 -->
+        <!-- =================================================================== -->
+        <section class="tab-pane" id="pane-thruster-tunnel">
+            <div class="split-workspace">
+                <div class="workspace-col-left">
+                    <form id="form-thruster-tunnel" class="param-form">
+                        <div class="card">
+                            <div class="card-header">
+                                <span class="card-title">【1. 筒体尺寸与支撑倾角】</span>
+                                <button type="button" class="btn-help-icon"
+                                    onclick="openSchematicModal('thruster-tunnel')"
+                                    title="查看侧推器筒体与齿轮箱支架打磨圆角规范 (DNV Pt.3 Ch.10 Sec.6 [5])">?</button>
+                            </div>
+                            <div class="card-body">
+                                <div class="form-grid">
+                                    <div class="form-group">
+                                        <label class="form-label" for="s4-d">
+                                            筒体内径 d (mm):
+                                            <button type="button" class="btn-help-icon"
+                                                onclick="openSchematicModal('thruster-tunnel')"
+                                                title="规范下限要求 d >= 970 mm">?</button>
+                                        </label>
+                                        <input type="number" id="s4-d" name="d" class="form-control" value="1200.0"
+                                            step="50" min="970" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s4-L">规范船长 L (m):</label>
+                                        <input type="number" id="s4-L" name="L" class="form-control" value="200.0"
+                                            step="1" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s4-ts_gr">
+                                            齿轮箱支架毛厚 (mm):
+                                            <button type="button" class="btn-help-icon"
+                                                onclick="openSchematicModal('thruster-tunnel')"
+                                                title="圆角 R 计算参数">?</button>
+                                        </label>
+                                        <input type="number" id="s4-ts_gr" name="t_s_gr" class="form-control"
+                                            value="20.0" step="1" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s4-alpha_W">支架夹角 alpha_W (°):</label>
+                                        <input type="number" id="s4-alpha_W" name="alpha_W" class="form-control"
+                                            value="45.0" step="1" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s4-rpm">侧推转速 rpm:</label>
+                                        <input type="number" id="s4-rpm" name="n_rpm" class="form-control" value="250.0"
+                                            step="10">
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s4-blades">叶片数 z_blades:</label>
+                                        <input type="number" id="s4-blades" name="z_blades" class="form-control"
+                                            value="4" step="1">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card">
+                            <div class="card-header">
+                                <span class="card-title">【2. 邻板约束与实选参数】</span>
+                                <button type="button" class="btn-help-icon"
+                                    onclick="openSchematicModal('thruster-tunnel')" title="查看三控板厚与打磨圆角要求">?</button>
+                            </div>
+                            <div class="card-body">
+                                <div class="form-grid">
+                                    <div class="form-group">
+                                        <label class="form-label" for="s4-tside_net">
+                                            邻近舷侧外板净厚 (mm):
+                                            <span style="font-weight:normal; font-size:11px; color:#64748b;"
+                                                title="规范依据: DNV Pt.3 Ch.10 Sec.6 [4.2.1]。若填 0 则免除外板包络控制，仅由筒体经验与船长公式双控取大。">(规范[4.2.1]，填0免除)</span>
+                                        </label>
+                                        <input type="number" id="s4-tside_net" name="t_side_shell_net"
+                                            class="form-control" value="0.0" step="0.5" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s4-ReH">屈服极限 ReH (N/mm²):</label>
+                                        <input type="number" id="s4-ReH" name="ReH" class="form-control" value="235.0"
+                                            step="5" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s4-k">材料系数 k:</label>
+                                        <input type="number" id="s4-k" name="k" class="form-control" value="1.000"
+                                            step="0.001" title="DNV Table 2 材料系数">
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s4-tact">筒壁实选毛厚 (mm):</label>
+                                        <input type="number" id="s4-tact" name="t_actual_gross" class="form-control"
+                                            value="22.0" step="0.5" placeholder="选填">
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s4-Ract">实际过渡圆角 R (mm):</label>
+                                        <input type="number" id="s4-Ract" name="R_actual" class="form-control"
+                                            value="18.0" step="1" placeholder="选填">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                    </form>
+
+                    <!-- 批量计算卡片：侧推器筒体 Excel 批量校核 (强制位于左侧列最底部) -->
+                    <div class="card">
+                        <div class="card-header"><span class="card-title">【📊 侧推器筒体 Excel 批量校核】</span></div>
+                        <div class="card-body">
+                            <div class="drop-zone" id="drop-zone-thruster-tunnel"
+                                onclick="triggerBatchUpload('thruster-tunnel')">
+                                <div style="font-size: 24px; margin-bottom: 6px;">📥</div>
+                                <div style="font-weight: 600; color: #1e293b;">点击或拖拽 Excel 表格至此处批量计算侧推器筒体</div>
+                            </div>
+                            <div
+                                style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                                <div id="batch-status-thruster-tunnel"
+                                    style="margin-bottom: 0; font-weight: 600; font-size: 13px; display: none;"></div>
+                                <div class="batch-view-toggle" id="batch-toggle-thruster-tunnel"
+                                    style="display:none; gap:6px;">
+                                    <button type="button" class="btn btn-sm btn-primary btn-toggle-transposed"
+                                        data-tab="thruster-tunnel" style="font-size:11.5px; padding:2px 8px;">🔄 转置对比表
+                                        (推荐)</button>
+                                    <button type="button" class="btn btn-sm btn-outline btn-toggle-flat"
+                                        data-tab="thruster-tunnel" style="font-size:11.5px; padding:2px 8px;">📋
+                                        标准宽表</button>
+                                </div>
+                            </div>
+                            <div class="batch-table-wrapper" id="batch-table-wrapper-thruster-tunnel"
+                                style="display: none;">
+                                <table class="batch-table" id="batch-table-thruster-tunnel">
+                                    <thead id="batch-thead-thruster-tunnel"></thead>
+                                    <tbody id="batch-tbody-thruster-tunnel"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="workspace-col-right">
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">【侧推器筒体校核结论】</span>
+                            <div class="result-header-actions">
+                                <button class="btn btn-sm btn-outline btn-export-md" data-tab="thruster-tunnel"
+                                    title="导出 Markdown 规范计算书">📄 导出 Markdown</button>
+                                <button class="btn btn-sm btn-outline btn-export-docx" data-tab="thruster-tunnel"
+                                    title="导出专业 Word 规范计算书">📑 导出 Word</button>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <div id="result-summary-thruster-tunnel" class="result-badge">
+                                💡 请点击上方“⚡ 立即校核计算”或导入 Excel 批量分析
+                            </div>
+
+                            <div class="sub-tabs-bar">
+                                <button class="sub-tab-btn active" data-target="report-thruster-tunnel">📝
+                                    规范计算书</button>
+                                <button class="sub-tab-btn" data-target="metrics-thruster-tunnel">📊 关键指标表格</button>
+                            </div>
+
+                            <div id="report-thruster-tunnel" class="sub-tab-content active">
+                                <div id="report-container-thruster-tunnel" class="markdown-body"
+                                    style="padding: 14px; background: #fafafa; border: 1px solid #e2e8f0; border-radius: 6px; min-height: 280px; overflow-x: auto;">
+                                    <div style="color: #64748b; font-style: italic;">计算完成后将在此处呈现完整的 DNV 规范计算书与推导过程...
+                                    </div>
+                                </div>
+                            </div>
+                            <div id="metrics-thruster-tunnel" class="sub-tab-content">
+                                <div id="table-container-thruster-tunnel" style="margin-top: 8px;"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- =================================================================== -->
+        <!-- Tab 5: 机械设备基座 (Machinery Foundation)                          -->
+        <!-- =================================================================== -->
+        <section class="tab-pane" id="pane-machinery-foundation">
+            <div class="split-workspace">
+                <div class="workspace-col-left">
+                    <form id="form-machinery-foundation" class="param-form">
+                        <div class="card">
+                            <div class="card-header">
+                                <span class="card-title">【1. 推进功率与船长尺度】</span>
+                                <button type="button" class="btn-help-icon"
+                                    onclick="openSchematicModal('machinery-foundation')"
+                                    title="查看主机与大型辅机基座结构要求 (DNV Pt.3 Ch.10 Sec.6 [6])">?</button>
+                            </div>
+                            <div class="card-body">
+                                <div class="form-grid">
+                                    <div class="form-group">
+                                        <label class="form-label" for="s5-L">规范船长 L (m):</label>
+                                        <input type="number" id="s5-L" name="L" class="form-control" value="200.0"
+                                            step="1" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s5-PS">
+                                            主机额定功率 PS (kW):
+                                            <button type="button" class="btn-help-icon"
+                                                onclick="openSchematicModal('machinery-foundation')"
+                                                title="基座面板厚度查表基准">?</button>
+                                        </label>
+                                        <input type="number" id="s5-PS" name="P_S" class="form-control" value="4500.0"
+                                            step="100" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s5-ReH">屈服极限 ReH (N/mm²):</label>
+                                        <input type="number" id="s5-ReH" name="ReH" class="form-control" value="235.0"
+                                            step="5" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s5-k">材料系数 k:</label>
+                                        <input type="number" id="s5-k" name="k" class="form-control" value="1.000"
+                                            step="0.001" title="DNV Table 2 材料系数">
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s5-tc">腐蚀裕量 tc (mm):</label>
+                                        <input type="number" id="s5-tc" name="t_corr" class="form-control" value="1.5"
+                                            step="0.5" required>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card">
+                            <div class="card-header">
+                                <span class="card-title">【2. 实选构件厚度】</span>
+                                <button type="button" class="btn-help-icon"
+                                    onclick="openSchematicModal('machinery-foundation')" title="查看内底板与基座面板校核">?</button>
+                            </div>
+                            <div class="card-body">
+                                <div class="form-grid">
+                                    <div class="form-group">
+                                        <label class="form-label" for="s5-tib">
+                                            内底板实选毛厚 (mm):
+                                            <button type="button" class="btn-help-icon"
+                                                onclick="openSchematicModal('machinery-foundation')"
+                                                title="穿通螺栓区内底要求加倍厚度">?</button>
+                                        </label>
+                                        <input type="number" id="s5-tib" name="t_ib_actual_gross" class="form-control"
+                                            value="22.0" step="0.5" placeholder="选填">
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s5-tseat">
+                                            基座顶板实选毛厚 (mm):
+                                            <button type="button" class="btn-help-icon"
+                                                onclick="openSchematicModal('machinery-foundation')"
+                                                title="规范推荐顶板厚度 (25~45mm)">?</button>
+                                        </label>
+                                        <input type="number" id="s5-tseat" name="t_seat_actual_gross"
+                                            class="form-control" value="35.0" step="1" placeholder="选填">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                    </form>
+
+                    <!-- 批量计算卡片：机械设备基座 Excel 批量校核 (强制位于左侧列最底部) -->
+                    <div class="card">
+                        <div class="card-header"><span class="card-title">【📊 机械设备基座 Excel 批量校核】</span></div>
+                        <div class="card-body">
+                            <div class="drop-zone" id="drop-zone-machinery-foundation"
+                                onclick="triggerBatchUpload('machinery-foundation')">
+                                <div style="font-size: 24px; margin-bottom: 6px;">📥</div>
+                                <div style="font-weight: 600; color: #1e293b;">点击或拖拽 Excel 表格至此处批量计算机械设备基座</div>
+                            </div>
+                            <div
+                                style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                                <div id="batch-status-machinery-foundation"
+                                    style="margin-bottom: 0; font-weight: 600; font-size: 13px; display: none;"></div>
+                                <div class="batch-view-toggle" id="batch-toggle-machinery-foundation"
+                                    style="display:none; gap:6px;">
+                                    <button type="button" class="btn btn-sm btn-primary btn-toggle-transposed"
+                                        data-tab="machinery-foundation" style="font-size:11.5px; padding:2px 8px;">🔄
+                                        转置对比表 (推荐)</button>
+                                    <button type="button" class="btn btn-sm btn-outline btn-toggle-flat"
+                                        data-tab="machinery-foundation" style="font-size:11.5px; padding:2px 8px;">📋
+                                        标准宽表</button>
+                                </div>
+                            </div>
+                            <div class="batch-table-wrapper" id="batch-table-wrapper-machinery-foundation"
+                                style="display: none;">
+                                <table class="batch-table" id="batch-table-machinery-foundation">
+                                    <thead id="batch-thead-machinery-foundation"></thead>
+                                    <tbody id="batch-tbody-machinery-foundation"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="workspace-col-right">
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">【机械基座校核结论】</span>
+                            <div class="result-header-actions">
+                                <button class="btn btn-sm btn-outline btn-export-md" data-tab="machinery-foundation"
+                                    title="导出 Markdown 规范计算书">📄 导出 Markdown</button>
+                                <button class="btn btn-sm btn-outline btn-export-docx" data-tab="machinery-foundation"
+                                    title="导出专业 Word 规范计算书">📑 导出 Word</button>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <div id="result-summary-machinery-foundation" class="result-badge">
+                                💡 请点击上方“⚡ 立即校核计算”或导入 Excel 批量分析
+                            </div>
+
+                            <div class="sub-tabs-bar">
+                                <button class="sub-tab-btn active" data-target="report-machinery-foundation">📝
+                                    规范计算书</button>
+                                <button class="sub-tab-btn" data-target="metrics-machinery-foundation">📊
+                                    关键指标表格</button>
+                            </div>
+
+                            <div id="report-machinery-foundation" class="sub-tab-content active">
+                                <div id="report-container-machinery-foundation" class="markdown-body"
+                                    style="padding: 14px; background: #fafafa; border: 1px solid #e2e8f0; border-radius: 6px; min-height: 280px; overflow-x: auto;">
+                                    <div style="color: #64748b; font-style: italic;">计算完成后将在此处呈现完整的 DNV 规范计算书与推导过程...
+                                    </div>
+                                </div>
+                            </div>
+                            <div id="metrics-machinery-foundation" class="sub-tab-content">
+                                <div id="table-container-machinery-foundation" style="margin-top: 8px;"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- =================================================================== -->
+        <!-- Tab 6: 箱式冷却器 (Box Cooler)                                     -->
+        <!-- =================================================================== -->
+        <section class="tab-pane" id="pane-box-cooler">
+            <div class="split-workspace">
+                <div class="workspace-col-left">
+                    <form id="form-box-cooler" class="param-form">
+                        <div class="card">
+                            <div class="card-header">
+                                <span class="card-title">【1. 围井几何与开孔跨度】</span>
+                                <button type="button" class="btn-help-icon" onclick="openSchematicModal('box-cooler')"
+                                    title="查看箱式冷却器分隔板与底封板强度准则 (DNV Pt.3 Ch.10 Sec.6 [7])">?</button>
+                            </div>
+                            <div class="card-body">
+                                <div class="form-grid">
+                                    <div class="form-group">
+                                        <label class="form-label" for="s6-s">隔壁骨材间距 s (mm):</label>
+                                        <input type="number" id="s6-s" name="s" class="form-control" value="600.0"
+                                            step="10" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s6-d_open">
+                                            外板开口跨度 d_opening (mm):
+                                            <button type="button" class="btn-help-icon"
+                                                onclick="openSchematicModal('box-cooler')" title="底封板要求厚度参数">?</button>
+                                        </label>
+                                        <input type="number" id="s6-d_open" name="d_opening" class="form-control"
+                                            value="800.0" step="10" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s6-ReH">屈服极限 ReH (N/mm²):</label>
+                                        <input type="number" id="s6-ReH" name="ReH" class="form-control" value="235.0"
+                                            step="5" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s6-k">材料系数 k:</label>
+                                        <input type="number" id="s6-k" name="k" class="form-control" value="1.000"
+                                            step="0.001" title="DNV Table 2 材料系数">
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s6-tc">腐蚀裕量 tc (mm):</label>
+                                        <input type="number" id="s6-tc" name="t_corr" class="form-control" value="1.5"
+                                            step="0.5" required>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card">
+                            <div class="card-header">
+                                <span class="card-title">【2. 实选构件毛厚度】</span>
+                                <button type="button" class="btn-help-icon" onclick="openSchematicModal('box-cooler')"
+                                    title="查看围壁与底板厚度校核">?</button>
+                            </div>
+                            <div class="card-body">
+                                <div class="form-grid">
+                                    <div class="form-group">
+                                        <label class="form-label" for="s6-tdiv">分隔板实选毛厚 (mm):</label>
+                                        <input type="number" id="s6-tdiv" name="t_divider_actual_gross"
+                                            class="form-control" value="12.0" step="0.5" placeholder="选填">
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s6-tbase">底封板实选毛厚 (mm):</label>
+                                        <input type="number" id="s6-tbase" name="t_base_actual_gross"
+                                            class="form-control" value="38.0" step="1" placeholder="选填">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                    </form>
+
+                    <!-- 批量计算卡片：箱式冷却器 Excel 批量校核 (强制位于左侧列最底部) -->
+                    <div class="card">
+                        <div class="card-header"><span class="card-title">【📊 箱式冷却器 Excel 批量校核】</span></div>
+                        <div class="card-body">
+                            <div class="drop-zone" id="drop-zone-box-cooler" onclick="triggerBatchUpload('box-cooler')">
+                                <div style="font-size: 24px; margin-bottom: 6px;">📥</div>
+                                <div style="font-weight: 600; color: #1e293b;">点击或拖拽 Excel 表格至此处批量计算箱式冷却器</div>
+                            </div>
+                            <div
+                                style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                                <div id="batch-status-box-cooler"
+                                    style="margin-bottom: 0; font-weight: 600; font-size: 13px; display: none;"></div>
+                                <div class="batch-view-toggle" id="batch-toggle-box-cooler"
+                                    style="display:none; gap:6px;">
+                                    <button type="button" class="btn btn-sm btn-primary btn-toggle-transposed"
+                                        data-tab="box-cooler" style="font-size:11.5px; padding:2px 8px;">🔄 转置对比表
+                                        (推荐)</button>
+                                    <button type="button" class="btn btn-sm btn-outline btn-toggle-flat"
+                                        data-tab="box-cooler" style="font-size:11.5px; padding:2px 8px;">📋
+                                        标准宽表</button>
+                                </div>
+                            </div>
+                            <div class="batch-table-wrapper" id="batch-table-wrapper-box-cooler" style="display: none;">
+                                <table class="batch-table" id="batch-table-box-cooler">
+                                    <thead id="batch-thead-box-cooler"></thead>
+                                    <tbody id="batch-tbody-box-cooler"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="workspace-col-right">
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">【箱式冷却器校核结论】</span>
+                            <div class="result-header-actions">
+                                <button class="btn btn-sm btn-outline btn-export-md" data-tab="box-cooler"
+                                    title="导出 Markdown 规范计算书">📄 导出 Markdown</button>
+                                <button class="btn btn-sm btn-outline btn-export-docx" data-tab="box-cooler"
+                                    title="导出专业 Word 规范计算书">📑 导出 Word</button>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <div id="result-summary-box-cooler" class="result-badge">
+                                💡 请点击上方“⚡ 立即校核计算”或导入 Excel 批量分析
+                            </div>
+
+                            <div class="sub-tabs-bar">
+                                <button class="sub-tab-btn active" data-target="report-box-cooler">📝 规范计算书</button>
+                                <button class="sub-tab-btn" data-target="metrics-box-cooler">📊 关键指标表格</button>
+                            </div>
+
+                            <div id="report-box-cooler" class="sub-tab-content active">
+                                <div id="report-container-box-cooler" class="markdown-body"
+                                    style="padding: 14px; background: #fafafa; border: 1px solid #e2e8f0; border-radius: 6px; min-height: 280px; overflow-x: auto;">
+                                    <div style="color: #64748b; font-style: italic;">计算完成后将在此处呈现完整的 DNV 规范计算书与推导过程...
+                                    </div>
+                                </div>
+                            </div>
+                            <div id="metrics-box-cooler" class="sub-tab-content">
+                                <div id="table-container-box-cooler" style="margin-top: 8px;"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- =================================================================== -->
+        <!-- Tab 7: 靠泊撞击校核 (Berthing Impact)                                -->
+        <!-- =================================================================== -->
+        <section class="tab-pane" id="pane-berthing-impact">
+            <div class="split-workspace">
+                <div class="workspace-col-left">
+                    <form id="form-berthing-impact" class="param-form">
+                        <div class="card">
+                            <div class="card-header">
+                                <span class="card-title">【1. 船体主尺度与靠泊吃水】</span>
+                                <button type="button" class="btn-help-icon"
+                                    onclick="openSchematicModal('berthing-impact')"
+                                    title="查看靠泊撞击舷侧加强范围与厚度公式 (DNV Pt.3 Ch.10 Sec.6 [8])">?</button>
+                            </div>
+                            <div class="card-body">
+                                <div class="form-grid">
+                                    <div class="form-group">
+                                        <label class="form-label" for="s7-L">
+                                            规范船长 L (m):
+                                            <button type="button" class="btn-help-icon"
+                                                onclick="openSchematicModal('berthing-impact')"
+                                                title="适用门槛: L > 90m 且型宽接触区强制适用">?</button>
+                                        </label>
+                                        <input type="number" id="s7-L" name="L" class="form-control" value="200.0"
+                                            step="1" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s7-B">型宽 B (m):</label>
+                                        <input type="number" id="s7-B" name="B" class="form-control" value="32.2"
+                                            step="0.1" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s7-TSC">夏季结构吃水 TSC (m):</label>
+                                        <input type="number" id="s7-TSC" name="T_SC" class="form-control" value="11.5"
+                                            step="0.1" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s7-Tbal">
+                                            最小压载吃水 T_bal (m):
+                                            <button type="button" class="btn-help-icon"
+                                                onclick="openSchematicModal('berthing-impact')"
+                                                title="确定靠泊接触带垂直下界">?</button>
+                                        </label>
+                                        <input type="number" id="s7-Tbal" name="T_bal" class="form-control" value="6.0"
+                                            step="0.1" required>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card">
+                            <div class="card-header">
+                                <span class="card-title">【2. 肋距与外板参数】</span>
+                                <button type="button" class="btn-help-icon"
+                                    onclick="openSchematicModal('berthing-impact')" title="查看舷侧外板净厚度计算">?</button>
+                            </div>
+                            <div class="card-body">
+                                <div class="form-grid">
+                                    <div class="form-group">
+                                        <label class="form-label" for="s7-b">舷侧骨材间距 b (mm):</label>
+                                        <input type="number" id="s7-b" name="b" class="form-control" value="800.0"
+                                            step="10" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s7-ReH">屈服极限 ReH (N/mm²):</label>
+                                        <input type="number" id="s7-ReH" name="ReH" class="form-control" value="235.0"
+                                            step="5" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s7-k">材料系数 k:</label>
+                                        <input type="number" id="s7-k" name="k" class="form-control" value="1.000"
+                                            step="0.001" title="DNV Table 2 材料系数">
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s7-tc">腐蚀裕量 tc (mm):</label>
+                                        <input type="number" id="s7-tc" name="t_corr" class="form-control" value="1.5"
+                                            step="0.5" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s7-tact">舷侧实选毛厚 (mm):</label>
+                                        <input type="number" id="s7-tact" name="t_actual_gross" class="form-control"
+                                            value="18.0" step="0.5" placeholder="选填">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                    </form>
+
+                    <!-- 批量计算卡片：靠泊撞击构件 Excel 批量校核 (强制位于左侧列最底部) -->
+                    <div class="card">
+                        <div class="card-header"><span class="card-title">【📊 靠泊撞击构件 Excel 批量校核】</span></div>
+                        <div class="card-body">
+                            <div class="drop-zone" id="drop-zone-berthing-impact"
+                                onclick="triggerBatchUpload('berthing-impact')">
+                                <div style="font-size: 24px; margin-bottom: 6px;">📥</div>
+                                <div style="font-weight: 600; color: #1e293b;">点击或拖拽 Excel 表格至此处批量计算靠泊撞击构件</div>
+                            </div>
+                            <div
+                                style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                                <div id="batch-status-berthing-impact"
+                                    style="margin-bottom: 0; font-weight: 600; font-size: 13px; display: none;"></div>
+                                <div class="batch-view-toggle" id="batch-toggle-berthing-impact"
+                                    style="display:none; gap:6px;">
+                                    <button type="button" class="btn btn-sm btn-primary btn-toggle-transposed"
+                                        data-tab="berthing-impact" style="font-size:11.5px; padding:2px 8px;">🔄 转置对比表
+                                        (推荐)</button>
+                                    <button type="button" class="btn btn-sm btn-outline btn-toggle-flat"
+                                        data-tab="berthing-impact" style="font-size:11.5px; padding:2px 8px;">📋
+                                        标准宽表</button>
+                                </div>
+                            </div>
+                            <div class="batch-table-wrapper" id="batch-table-wrapper-berthing-impact"
+                                style="display: none;">
+                                <table class="batch-table" id="batch-table-berthing-impact">
+                                    <thead id="batch-thead-berthing-impact"></thead>
+                                    <tbody id="batch-tbody-berthing-impact"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="workspace-col-right">
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">【靠泊撞击加强校核结论】</span>
+                            <div class="result-header-actions">
+                                <button class="btn btn-sm btn-outline btn-export-md" data-tab="berthing-impact"
+                                    title="导出 Markdown 规范计算书">📄 导出 Markdown</button>
+                                <button class="btn btn-sm btn-outline btn-export-docx" data-tab="berthing-impact"
+                                    title="导出专业 Word 规范计算书">📑 导出 Word</button>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <div id="result-summary-berthing-impact" class="result-badge">
+                                💡 请点击上方“⚡ 立即校核计算”或导入 Excel 批量分析
+                            </div>
+
+                            <div class="sub-tabs-bar">
+                                <button class="sub-tab-btn active" data-target="report-berthing-impact">📝
+                                    规范计算书</button>
+                                <button class="sub-tab-btn" data-target="metrics-berthing-impact">📊 关键指标表格</button>
+                            </div>
+
+                            <div id="report-berthing-impact" class="sub-tab-content active">
+                                <div id="report-container-berthing-impact" class="markdown-body"
+                                    style="padding: 14px; background: #fafafa; border: 1px solid #e2e8f0; border-radius: 6px; min-height: 280px; overflow-x: auto;">
+                                    <div style="color: #64748b; font-style: italic;">计算完成后将在此处呈现完整的 DNV 规范计算书与推导过程...
+                                    </div>
+                                </div>
+                            </div>
+                            <div id="metrics-berthing-impact" class="sub-tab-content">
+                                <div id="table-container-berthing-impact" style="margin-top: 8px;"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- =================================================================== -->
+        <!-- Tab 8: 首部防浪墙与破浪板 (Wave Breaker)                            -->
+        <!-- =================================================================== -->
+        <section class="tab-pane" id="pane-wave-breaker">
+            <div class="split-workspace">
+                <div class="workspace-col-left">
+                    <form id="form-wave-breaker" class="param-form">
+                        <div class="card">
+                            <div class="card-header">
+                                <span class="card-title">【1. 空间位置与倾斜夹角】</span>
+                                <button type="button" class="btn-help-icon" onclick="openSchematicModal('wave-breaker')"
+                                    title="查看防浪墙波浪冲击压强与集装箱船高度约束 (DNV Pt.3 Ch.10 Sec.6 [9])">?</button>
+                            </div>
+                            <div class="card-body">
+                                <div class="form-grid">
+                                    <div class="form-group">
+                                        <label class="form-label" for="s8-L">船长 L (m):</label>
+                                        <input type="number" id="s8-L" name="L" class="form-control" value="200.0"
+                                            step="1" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s8-B">型宽 B (m):</label>
+                                        <input type="number" id="s8-B" name="B" class="form-control" value="32.2"
+                                            step="0.1" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s8-TSC">吃水 TSC (m):</label>
+                                        <input type="number" id="s8-TSC" name="T_SC" class="form-control" value="11.5"
+                                            step="0.1" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s8-Cb">方形系数 Cb:</label>
+                                        <input type="number" id="s8-Cb" name="Cb" class="form-control" value="0.80"
+                                            step="0.01" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s8-x">
+                                            纵向坐标 x (m):
+                                            <button type="button" class="btn-help-icon"
+                                                onclick="openSchematicModal('wave-breaker')"
+                                                title="距艉垂线距离，用于计算 bd 分布系数">?</button>
+                                        </label>
+                                        <input type="number" id="s8-x" name="x" class="form-control" value="170.0"
+                                            step="1" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s8-z">计算点垂向高 z (m):</label>
+                                        <input type="number" id="s8-z" name="z" class="form-control" value="15.0"
+                                            step="0.1" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s8-zb">
+                                            防浪墙底线高 zb (m):
+                                            <button type="button" class="btn-help-icon"
+                                                onclick="openSchematicModal('wave-breaker')"
+                                                title="集装箱船高度约束参考基准">?</button>
+                                        </label>
+                                        <input type="number" id="s8-zb" name="z_b" class="form-control" value="18.5"
+                                            step="0.1" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s8-alpha_W">倾角 alpha_W (°):</label>
+                                        <input type="number" id="s8-alpha_W" name="alpha_W" class="form-control"
+                                            value="60.0" step="1" required>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card">
+                            <div class="card-header">
+                                <span class="card-title">【2. 结构跨距与实选参数】</span>
+                                <button type="button" class="btn-help-icon"
+                                    onclick="openSchematicModal('stiffener_flange')" title="查看型材截面与防倾肘板规范解读">?</button>
+                            </div>
+                            <div class="card-body">
+                                <div class="form-grid">
+                                    <div class="form-group">
+                                        <label class="form-label" for="s8-b">板格短边 b (mm):</label>
+                                        <input type="number" id="s8-b" name="b" class="form-control" value="800.0"
+                                            step="10" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s8-s">骨材间距 s (mm):</label>
+                                        <input type="number" id="s8-s" name="s" class="form-control" value="800.0"
+                                            step="10" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s8-l_bdg">骨材跨距 l_bdg (m):</label>
+                                        <input type="number" id="s8-l_bdg" name="l_bdg" class="form-control" value="2.5"
+                                            step="0.1" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s8-ReH">屈服极限 ReH (N/mm²):</label>
+                                        <input type="number" id="s8-ReH" name="ReH" class="form-control" value="235.0"
+                                            step="5" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s8-k">材料系数 k:</label>
+                                        <input type="number" id="s8-k" name="k" class="form-control" value="1.000"
+                                            step="0.001" title="DNV Table 2 材料系数">
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s8-tact">墙板实选毛厚 (mm):</label>
+                                        <input type="number" id="s8-tact" name="t_actual_gross" class="form-control"
+                                            value="14.0" step="0.5" placeholder="选填">
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s8-Zact">扶强材实选模数 (cm³):</label>
+                                        <input type="number" id="s8-Zact" name="Z_actual" class="form-control"
+                                            value="350.0" step="10" placeholder="选填或点击下方推导">
+                                    </div>
+                                    <div class="form-group col-span-2">
+                                        <label class="form-label" for="s8-is_cont">船型类别:</label>
+                                        <select id="s8-is_cont" name="is_container_ship" class="form-control">
+                                            <option value="true" selected>集装箱船 (强制最小高度与宽度约束)</option>
+                                            <option value="false">非集装箱船 (散货/油船等免除高度约束)</option>
+                                        </select>
+                                    </div>
+
+                                    <!-- 型材类型下拉选择 (球扁钢 / T型钢 / 角钢 / 扁钢) -->
+                                    <div class="form-group col-span-2">
+                                        <label class="form-label" for="s8-d-ptype">
+                                            骨材类型 (Profile Type):
+                                            <button type="button" class="btn-help-icon"
+                                                onclick="openSchematicModal('stiffener_flange')"
+                                                title="查看四种型材差异">?</button>
+                                        </label>
+                                        <select id="s8-d-ptype" class="form-control">
+                                            <option value="bulb" selected>球扁钢 (HP Bulb)</option>
+                                            <option value="tee">焊接T型钢 (Welded T)</option>
+                                            <option value="angle">角钢 (Angle/L)</option>
+                                            <option value="flat">扁钢 (Flat Bar)</option>
+                                        </select>
+                                    </div>
+
+                                    <!-- 独立翼缘面板尺寸容器 (选择焊接 T 型钢或角钢时动态显隐) -->
+                                    <div id="s8-flange-frame" class="flange-frame" style="display: none;">
+                                        <div
+                                            style="font-weight: 700; color: #1e40af; font-size: 13px; margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between;">
+                                            <span>📐 翼缘面板与防倾构件参数 (仅适用于焊接T型钢与角钢)</span>
+                                            <button type="button" class="btn-help-icon"
+                                                onclick="openSchematicModal('stiffener_flange')"
+                                                title="查看规范解读">?</button>
+                                        </div>
+                                        <div class="form-grid-3">
+                                            <div class="form-group">
+                                                <label class="form-label" for="s8-d-bf">面板宽度 bf (mm):</label>
+                                                <input type="number" id="s8-d-bf" class="form-control" value="100.0"
+                                                    step="5">
+                                            </div>
+                                            <div class="form-group">
+                                                <label class="form-label" for="s8-d-tf">面板净厚度 tf (mm):</label>
+                                                <input type="number" id="s8-d-tf" class="form-control" value="12.0"
+                                                    step="0.5">
+                                            </div>
+                                            <div class="form-group">
+                                                <label class="form-label" for="s8-d-tripping">是否设防倾肘板:</label>
+                                                <select id="s8-d-tripping" class="form-control">
+                                                    <option value="false" selected>否 (未设防倾肘板，按跨长屈曲折减)</option>
+                                                    <option value="true">是 (设防倾肘板，gamma=1.0)</option>
+                                                </select>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- 截面几何尺寸推导输入 (hw, tw, tp, phi_w) -->
+                                    <div class="form-group">
+                                        <label class="form-label" for="s8-d-hw">腹板高度 hw (mm):</label>
+                                        <input type="number" id="s8-d-hw" class="form-control" value="200.0" step="5">
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s8-d-tw">腹板净厚 tw (mm):</label>
+                                        <input type="number" id="s8-d-tw" class="form-control" value="10.0" step="0.5">
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s8-d-tp">带板净厚 tp (mm):</label>
+                                        <input type="number" id="s8-d-tp" class="form-control" value="12.0" step="0.5">
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="s8-d-phi_w">腹板夹角 phi_w (°):</label>
+                                        <input type="number" id="s8-d-phi_w" class="form-control" value="90.0" step="1">
+                                    </div>
+
+                                    <div class="form-group col-span-2">
+                                        <button type="button" id="btn-derive-s8" class="btn btn-outline"
+                                            style="width:100%; font-weight:600;">
+                                            ⚡ 从截面尺寸推导扶强材模数 Z
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                    </form>
+
+                    <!-- 批量计算卡片：防浪墙与扶强材 Excel 批量校核 (强制位于左侧列最底部) -->
+                    <div class="card">
+                        <div class="card-header"><span class="card-title">【📊 防浪墙与扶强材 Excel 批量校核】</span></div>
+                        <div class="card-body">
+                            <div class="drop-zone" id="drop-zone-wave-breaker"
+                                onclick="triggerBatchUpload('wave-breaker')">
+                                <div style="font-size: 24px; margin-bottom: 6px;">📥</div>
+                                <div style="font-weight: 600; color: #1e293b;">点击或拖拽 Excel 表格至此处批量计算防浪墙与扶强材</div>
+                            </div>
+                            <div
+                                style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                                <div id="batch-status-wave-breaker"
+                                    style="margin-bottom: 0; font-weight: 600; font-size: 13px; display: none;"></div>
+                                <div class="batch-view-toggle" id="batch-toggle-wave-breaker"
+                                    style="display:none; gap:6px;">
+                                    <button type="button" class="btn btn-sm btn-primary btn-toggle-transposed"
+                                        data-tab="wave-breaker" style="font-size:11.5px; padding:2px 8px;">🔄 转置对比表
+                                        (推荐)</button>
+                                    <button type="button" class="btn btn-sm btn-outline btn-toggle-flat"
+                                        data-tab="wave-breaker" style="font-size:11.5px; padding:2px 8px;">📋
+                                        标准宽表</button>
+                                </div>
+                            </div>
+                            <div class="batch-table-wrapper" id="batch-table-wrapper-wave-breaker"
+                                style="display: none;">
+                                <table class="batch-table" id="batch-table-wave-breaker">
+                                    <thead id="batch-thead-wave-breaker"></thead>
+                                    <tbody id="batch-tbody-wave-breaker"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="workspace-col-right">
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">【防浪墙与破浪板校核结论】</span>
+                            <div class="result-header-actions">
+                                <button class="btn btn-sm btn-outline btn-export-md" data-tab="wave-breaker"
+                                    title="导出 Markdown 规范计算书">📄 导出 Markdown</button>
+                                <button class="btn btn-sm btn-outline btn-export-docx" data-tab="wave-breaker"
+                                    title="导出专业 Word 规范计算书">📑 导出 Word</button>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <div id="result-summary-wave-breaker" class="result-badge">
+                                💡 请点击上方“⚡ 立即校核计算”或导入 Excel 批量分析
+                            </div>
+
+                            <div class="sub-tabs-bar">
+                                <button class="sub-tab-btn active" data-target="report-wave-breaker">📝 规范计算书</button>
+                                <button class="sub-tab-btn" data-target="metrics-wave-breaker">📊 关键指标表格</button>
+                            </div>
+
+                            <div id="report-wave-breaker" class="sub-tab-content active">
+                                <div id="report-container-wave-breaker" class="markdown-body"
+                                    style="padding: 14px; background: #fafafa; border: 1px solid #e2e8f0; border-radius: 6px; min-height: 280px; overflow-x: auto;">
+                                    <div style="color: #64748b; font-style: italic;">计算完成后将在此处呈现完整的 DNV 规范计算书与推导过程...
+                                    </div>
+                                </div>
+                            </div>
+                            <div id="metrics-wave-breaker" class="sub-tab-content">
+                                <div id="table-container-wave-breaker" style="margin-top: 8px;"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 弹窗：DNV 规范计算图例与参数释义 (全量涵盖 8 大专项构件与型材推导) -->
+    <div id="modal-schematic" class="modal-overlay" style="display: none;">
+        <div class="modal-content" style="max-width: 820px; width: 92%;">
+            <div class="modal-header">
+                <h3 class="modal-title" id="modal-schematic-title">📐 DNV 专项结构规范图解与参数释义</h3>
+                <button type="button" class="modal-close" onclick="closeSchematicModal()">×</button>
+            </div>
+            <div class="modal-body" style="padding: 18px 24px; max-height: 75vh; overflow-y: auto;">
+                <div id="modal-schematic-img-box"
+                    style="text-align: center; margin-bottom: 15px; background: #fff; padding: 10px; border: 1px solid #e2e8f0; border-radius: 6px;">
+                    <img id="modal-schematic-img" src="images/image1.png" alt="规范示意图"
+                        style="max-width: 100%; height: auto; display: inline-block;">
+                </div>
+                <div id="modal-schematic-desc"
+                    style="background: #f8fafc; border-left: 4px solid #2563eb; padding: 14px 18px; border-radius: 6px; font-size: 13.5px; line-height: 1.8; color: #334155;">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-primary" onclick="closeSchematicModal()">我知道了</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 弹窗：批量计算表格行详细规范计算书穿透呈现 -->
+    <div id="modal-report" class="modal-overlay" style="display: none;">
+        <div class="modal-content" style="max-width: 900px; width: 92%; max-height: 85vh;">
+            <div class="modal-header">
+                <h3 class="modal-title" id="modal-title">📝 详细规范计算书</h3>
+                <button type="button" class="modal-close" onclick="closeModal()">×</button>
+            </div>
+            <div class="modal-body" style="overflow-y: auto; max-height: calc(85vh - 120px); padding: 18px 24px;">
+                <div id="modal-report-content" class="markdown-body"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-primary" onclick="closeModal()">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast 提示容器 -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- 核心业务脚本 (强制 Cache-Busting 避免浏览器强缓存旧脚本) -->
+    <script src="js/markdown_renderer.js?v=20261117_v4"></script>
+    <script src="js/api.js?v=20261117_v4"></script>
+    <script src="js/app.js?v=20261117_v4"></script>
+</body>
+
+</html>

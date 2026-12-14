@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>船体结构焊接设计与校核系统 - DNV-RU-SHIP Pt.3 Ch.13</title>
+    <link rel="stylesheet" href="css/style.css?v=20261208_v3">
+    <script src="js/markdown_renderer.js?v=20261208_v3"></script>
+    <style>
+        .hidden-pane {
+            display: none !important;
+        }
+
+        .batch-card {
+            margin-top: 14px;
+        }
+
+        .batch-view-toggle {
+            display: flex;
+            gap: 6px;
+        }
+
+        .batch-table-container {
+            margin-top: 10px;
+            max-height: 380px;
+            overflow-y: auto;
+        }
+
+        .tag-pass {
+            background-color: #dcfce7;
+            color: #15803d;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            display: inline-block;
+        }
+
+        .tag-fail {
+            background-color: #fee2e2;
+            color: #b91c1c;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            display: inline-block;
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- 顶部应用栏 (Top Header) -->
+    <header class="top-header">
+        <div class="brand-box">
+            <span class="brand-icon">⚡</span>
+            <div>
+                <div class="brand-title">船体结构焊接设计与校核系统</div>
+                <div class="brand-subtitle">规范依据: DNV-RU-SHIP Pt.3 Ch.13 </div>
+            </div>
+        </div>
+        <div class="header-actions">
+            <button id="btn-calc-top" class="btn btn-success" title="执行当前模块焊接规范校核计算">
+                ⚡ 立即校核计算
+            </button>
+            <button id="btn-download-tpl" class="btn btn-outline" title="下载当前模块或全模块的标准 Excel 填报模板">
+                📥 下载 Excel 模板
+            </button>
+            <button id="btn-upload-file" class="btn btn-outline" title="导入当前模块的 Excel 表格执行批量计算">
+                📂 导入 Excel 批量计算
+            </button>
+            <button id="btn-export-excel-top" class="btn btn-outline" title="导出当前模块批量计算结果为 Excel 报告" disabled>
+                📊 导出计算结果
+            </button>
+            <button id="btn-reset-top" class="btn btn-outline" title="恢复为当前模块的标准示例参数">
+                🔄 恢复默认
+            </button>
+        </div>
+    </header>
+
+    <!-- 子模块导航切换 Tabs (仅保留 5 个专业模块，批量计算深度融合在各模块内) -->
+    <nav class="tabs-nav">
+        <button class="tab-btn active" data-tab="general">① 常规角焊缝尺寸校核</button>
+        <button class="tab-btn" data-tab="stiffener-psm">② 骨材与PSM连接焊缝</button>
+        <button class="tab-btn" data-tab="direct-calc">③ 焊缝应力直接计算</button>
+        <button class="tab-btn" data-tab="special-details">④ 专项节点构造焊</button>
+        <button class="tab-btn" data-tab="joint-decision">⑤ 形式与熔透等级决策</button>
+    </nav>
+
+    <!-- 主工作区 (Main Workspace) -->
+    <main class="app-container">
+
+        <!-- 左右分栏工作台 -->
+        <div id="single-module-workspace" class="split-workspace">
+
+            <!-- 左侧输入与专属批量校核栏 (Left Column) -->
+            <div class="workspace-col-left">
+
+                <!-- ==================== 模块 1: 常规角焊缝 ==================== -->
+                <div class="module-group" id="group-general">
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">【1. 常规角焊缝设计参数】</span>
+                            <button type="button" class="btn-help-icon" data-schematic="general_weld"
+                                title="查看常规角焊缝规范条文释义">?</button>
+                        </div>
+                        <div class="card-body">
+                            <form id="form-general">
+                                <div class="form-group">
+                                    <label>构件结构分类 (Member Type): <button type="button" class="btn-help-icon"
+                                            data-schematic="member_type"
+                                            title="典型结构分类，直接决定规范焊缝设计系数 f_weld。点击查看详情">?</button></label>
+                                    <select id="gen-member_type" class="form-control">
+                                        <option value="general_strength_member">一般强力构件 (General strength member,
+                                            f_weld=0.25)</option>
+                                        <option value="watertight_boundary">水密舱壁/液舱边界 (Watertight boundary, f_weld=0.25)
+                                        </option>
+                                        <option value="bottom_shell_girder">双层底底部纵桁 (Bottom shell girder, f_weld=0.20)
+                                        </option>
+                                        <option value="bottom_shell_floor">双层底肋板连接 (Bottom floor, f_weld=0.15)</option>
+                                        <option value="side_shell_web_frame">舷侧强肋骨 (Side web frame, f_weld=0.20)
+                                        </option>
+                                        <option value="side_shell_longitudinal">舷侧纵骨 (Side longitudinal, f_weld=0.15)
+                                        </option>
+                                        <option value="deck_plating_girder">强甲板纵桁 (Deck girder, f_weld=0.20)</option>
+                                        <option value="machinery_bedplate_girder">主机基座纵桁 (Machinery bedplate girder,
+                                            f_weld=0.35)</option>
+                                        <option value="machinery_foundation">辅机基座支架 (Machinery foundation, f_weld=0.30)
+                                        </option>
+                                        <option value="rudder_internal_web">舵叶内部腹板 (Rudder web, f_weld=0.40)</option>
+                                    </select>
+                                </div>
+
+                                <div class="form-grid-2" style="margin-top: 10px;">
+                                    <div class="form-group">
+                                        <label>板厚/腹板毛厚 t_as_built (mm): <button type="button" class="btn-help-icon"
+                                                data-schematic="t_as_built"
+                                                title="建造毛厚度，直接决定焊脚基本尺寸与间隙裕量 t_gap。点击查看详情">?</button></label>
+                                        <input type="number" id="gen-t_as_built" value="12.0" step="0.5" min="2.0"
+                                            max="80.0" class="form-control" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label>所处介质环境: <button type="button" class="btn-help-icon"
+                                                data-schematic="tank_type"
+                                                title="液体舱、压载水舱、散货舱取环境修正系数 f_c=1.1，其余干舱取 1.0。点击查看详情">?</button></label>
+                                        <select id="gen-tank_type" class="form-control">
+                                            <option value="elsewhere">干舱 / 一般陆上环境 (f_c=1.0)</option>
+                                            <option value="ballast_tank">压载水舱 (Ballast tank, f_c=1.1)</option>
+                                            <option value="cargo_tank">货油舱 / 液体散货舱 (Cargo tank, f_c=1.1)</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div class="form-grid-2" style="margin-top: 10px;">
+                                    <div class="form-group">
+                                        <label>焊缝形式 (Weld Type): <button type="button" class="btn-help-icon"
+                                                data-schematic="weld_type"
+                                                title="双面连续角焊取 f1=0.30；断续焊/单面焊取 0.38 并考虑节距修正。点击查看详情">?</button></label>
+                                        <select id="gen-weld_type" class="form-control">
+                                            <option value="double_continuous">双面连续焊 (Double continuous)</option>
+                                            <option value="intermittent">交错/断续角焊 (Intermittent)</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group">
+                                        <label>材料强度系数 k: <button type="button" class="btn-help-icon"
+                                                data-schematic="material_k"
+                                                title="普通碳素钢 k=1.0，高强钢 NV32/36/40 对应 0.78/0.72/0.68。点击查看详情">?</button></label>
+                                        <input type="number" id="gen-k" value="1.0" step="0.01" min="0.5" max="1.5"
+                                            class="form-control" required>
+                                    </div>
+                                </div>
+
+                                <div class="form-grid-2" style="margin-top: 10px;">
+                                    <div class="form-group">
+                                        <label>图纸设计焊脚 t_leg (mm): <button type="button" class="btn-help-icon"
+                                                data-schematic="t_leg_actual"
+                                                title="输入生产图纸上的实选焊脚尺寸，系统自动进行合规判定 (PASS/FAIL)。点击查看详情">?</button></label>
+                                        <input type="number" id="gen-t_leg_actual" value="5.5" step="0.5" min="1.0"
+                                            max="50.0" class="form-control" placeholder="选填，输入以校核">
+                                    </div>
+                                    <div class="form-group" style="justify-content: flex-end;">
+                                        <label
+                                            style="cursor: pointer; display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
+                                            <input type="checkbox" id="gen-is_deep_penetration">
+                                            <strong>深熔角焊尺寸折减 (Deep Penetration)</strong>
+                                            <button type="button" class="btn-help-icon"
+                                                data-schematic="deep_penetration"
+                                                title="依据 DNV Pt.3 Ch.13 Sec.1 [2.5.4]，经专门批准的自动化深熔焊工艺允许焊缝尺寸折减最多 15%~20%。点击查看详情">?</button>
+                                        </label>
+                                    </div>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+
+                    <!-- 专属批量校核卡片: 常规角焊缝 -->
+                    <div class="card batch-card">
+                        <div class="card-header">
+                            <span class="card-title">【📊 多构件角焊缝 Excel 批量校核】</span>
+                            <div class="batch-view-toggle" id="batch-toggle-general" style="display:none;">
+                                <button type="button" class="btn btn-sm btn-primary btn-batch-toggle"
+                                    data-mode="transposed" data-submodule="general">🔄 转置对比表</button>
+                                <button type="button" class="btn btn-sm btn-outline btn-batch-toggle" data-mode="flat"
+                                    data-submodule="general">📋 宽表视图</button>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <div class="drop-zone" data-submodule="general" id="drop-zone-general">
+                                <div style="font-size: 26px; margin-bottom: 6px;">📥</div>
+                                <div style="font-weight: 600; color: #1e293b;">点击或拖拽构件角焊缝 Excel 表格至此处批量校核</div>
+                                <div style="font-size: 12px; color: #64748b; margin-top: 4px;">支持 .xlsx, .xls
+                                    表格文件，自动求解要求焊脚并判定合规性</div>
+                            </div>
+                            <input type="file" id="batch-file-general" accept=".xlsx,.xls" style="display:none;"
+                                data-submodule="general">
+                            <div class="batch-status-msg" id="batch-status-general"
+                                style="display:none; margin-top:10px; font-weight:600; font-size:13px;"></div>
+                            <div class="batch-table-container" id="batch-container-general" style="display:none;">
+                                <table class="data-table" id="batch-table-general">
+                                    <thead id="batch-thead-general"></thead>
+                                    <tbody id="batch-tbody-general"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ==================== 模块 2: 骨材与PSM连接 ==================== -->
+                <div class="module-group hidden-pane" id="group-stiffener-psm">
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">【2. 骨材与PSM相交连接参数】</span>
+                            <button type="button" class="btn-help-icon" data-schematic="stiffener_psm"
+                                title="查看骨材与PSM相交连接规范条文释义">?</button>
+                        </div>
+                        <div class="card-body">
+                            <form id="form-stiffener-psm">
+                                <div class="form-grid-2">
+                                    <div class="form-group">
+                                        <label>主侧设计载荷 P1 (kN/m²): <button type="button" class="btn-help-icon"
+                                                data-schematic="psm_loads"
+                                                title="主受压侧动力横向/静水载荷。点击查看详情">?</button></label>
+                                        <input type="number" id="psm-P_1" value="50.0" step="1.0" class="form-control"
+                                            required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label>背侧设计载荷 P2 (kN/m²):</label>
+                                        <input type="number" id="psm-P_2" value="50.0" step="1.0" class="form-control"
+                                            required>
+                                    </div>
+                                </div>
+                                <div class="form-grid-2" style="margin-top: 10px;">
+                                    <div class="form-group">
+                                        <label>PSM 主跨长 S1 / S2 (m):</label>
+                                        <input type="number" id="psm-S_1" value="2.4" step="0.1" class="form-control"
+                                            required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label>骨材间距 s1 / s2 (mm):</label>
+                                        <input type="number" id="psm-s_1" value="800.0" step="10.0" class="form-control"
+                                            required>
+                                    </div>
+                                </div>
+                                <div class="form-grid-2" style="margin-top: 10px;">
+                                    <div class="form-group">
+                                        <label>相交接头连接形式:</label>
+                                        <select id="psm-connection_type" class="form-control">
+                                            <option value="direct_plus_collar">直接连接 + 补板 (Direct + Collar)</option>
+                                            <option value="direct_only">仅直接焊连 (Direct only)</option>
+                                            <option value="collar_only">仅补板/搭接 (Collar only)</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group">
+                                        <label>直接连接焊长 ld (mm):</label>
+                                        <input type="number" id="psm-l_d" value="120.0" step="5.0" class="form-control"
+                                            required>
+                                    </div>
+                                </div>
+                                <div class="form-grid-2" style="margin-top: 10px;">
+                                    <div class="form-group">
+                                        <label>补板焊长 lc (mm):</label>
+                                        <input type="number" id="psm-l_c" value="150.0" step="5.0" class="form-control"
+                                            required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label>补板厚度 tc (mm):</label>
+                                        <input type="number" id="psm-t_c" value="10.0" step="0.5" class="form-control"
+                                            required>
+                                    </div>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+
+                    <!-- 专属批量校核卡片: 骨材与PSM连接 -->
+                    <div class="card batch-card">
+                        <div class="card-header">
+                            <span class="card-title">【📊 骨材PSM相交连接 Excel 批量校核】</span>
+                            <div class="batch-view-toggle" id="batch-toggle-stiffener-psm" style="display:none;">
+                                <button type="button" class="btn btn-sm btn-primary btn-batch-toggle"
+                                    data-mode="transposed" data-submodule="stiffener-psm">🔄 转置对比表</button>
+                                <button type="button" class="btn btn-sm btn-outline btn-batch-toggle" data-mode="flat"
+                                    data-submodule="stiffener-psm">📋 宽表视图</button>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <div class="drop-zone" data-submodule="stiffener-psm" id="drop-zone-stiffener-psm">
+                                <div style="font-size: 26px; margin-bottom: 6px;">📥</div>
+                                <div style="font-weight: 600; color: #1e293b;">点击或拖拽骨材PSM相交连接 Excel 表格至此处批量校核</div>
+                                <div style="font-size: 12px; color: #64748b; margin-top: 4px;">自动推导节点剪力及焊脚要求</div>
+                            </div>
+                            <input type="file" id="batch-file-stiffener-psm" accept=".xlsx,.xls" style="display:none;"
+                                data-submodule="stiffener-psm">
+                            <div class="batch-status-msg" id="batch-status-stiffener-psm"
+                                style="display:none; margin-top:10px; font-weight:600; font-size:13px;"></div>
+                            <div class="batch-table-container" id="batch-container-stiffener-psm" style="display:none;">
+                                <table class="data-table" id="batch-table-stiffener-psm">
+                                    <thead id="batch-thead-stiffener-psm"></thead>
+                                    <tbody id="batch-tbody-stiffener-psm"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ==================== 模块 3: 焊缝应力直接计算 ==================== -->
+                <div class="module-group hidden-pane" id="group-direct-calc">
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">【3. 焊喉截面应力直接计算参数】</span>
+                            <button type="button" class="btn-help-icon" data-schematic="direct_calc"
+                                title="查看直接应力计算规范条文释义">?</button>
+                        </div>
+                        <div class="card-body">
+                            <form id="form-direct-calc">
+                                <div class="form-grid-2">
+                                    <div class="form-group">
+                                        <label>板厚 t (mm):</label>
+                                        <input type="number" id="dir-t_as_built" value="14.0" step="0.5"
+                                            class="form-control" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label>实际焊喉尺寸 a (mm): <button type="button" class="btn-help-icon"
+                                                data-schematic="throat_actual"
+                                                title="焊喉实际有效承载厚度 a = t_leg / sqrt(2)。点击查看详情">?</button></label>
+                                        <input type="number" id="dir-t_throat_actual" value="6.0" step="0.5"
+                                            class="form-control" required>
+                                    </div>
+                                </div>
+                                <div class="form-grid-3" style="margin-top: 10px;">
+                                    <div class="form-group">
+                                        <label>膜正应力 σ (MPa):</label>
+                                        <input type="number" id="dir-sigma" value="50.0" step="1.0" class="form-control"
+                                            required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label>剪应力 τ (MPa):</label>
+                                        <input type="number" id="dir-tau" value="30.0" step="1.0" class="form-control"
+                                            required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label>弯曲正应力 σb (MPa):</label>
+                                        <input type="number" id="dir-sigma_b" value="40.0" step="1.0"
+                                            class="form-control" required>
+                                    </div>
+                                </div>
+                                <div class="form-grid-2" style="margin-top: 10px;">
+                                    <div class="form-group">
+                                        <label>材料钢级牌号:</label>
+                                        <select id="dir-steel_grade" class="form-control">
+                                            <option value="NV_NS">NV NS (普通碳素钢 / ReH=235)</option>
+                                            <option value="NV_32">NV 32 (高强钢 / ReH=315)</option>
+                                            <option value="NV_36" selected>NV 36 (高强钢 / ReH=355)</option>
+                                            <option value="NV_40">NV 40 (高强钢 / ReH=390)</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group">
+                                        <label>受力分析准则:</label>
+                                        <select id="dir-acceptance_criteria" class="form-control">
+                                            <option value="AC-I">AC-I (静态/静水工况)</option>
+                                            <option value="AC-II" selected>AC-II (波浪动态极值工况)</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+
+                    <!-- 专属批量校核卡片: 焊缝应力直接计算 -->
+                    <div class="card batch-card">
+                        <div class="card-header">
+                            <span class="card-title">【📊 焊缝应力直接计算 Excel 批量校核】</span>
+                            <div class="batch-view-toggle" id="batch-toggle-direct-calc" style="display:none;">
+                                <button type="button" class="btn btn-sm btn-primary btn-batch-toggle"
+                                    data-mode="transposed" data-submodule="direct-calc">🔄 转置对比表</button>
+                                <button type="button" class="btn btn-sm btn-outline btn-batch-toggle" data-mode="flat"
+                                    data-submodule="direct-calc">📋 宽表视图</button>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <div class="drop-zone" data-submodule="direct-calc" id="drop-zone-direct-calc">
+                                <div style="font-size: 26px; margin-bottom: 6px;">📥</div>
+                                <div style="font-weight: 600; color: #1e293b;">点击或拖拽受力节点应力 Excel 表格至此处批量计算</div>
+                                <div style="font-size: 12px; color: #64748b; margin-top: 4px;">自动验算焊喉各向应力分量与等效应力 σ_eq
+                                </div>
+                            </div>
+                            <input type="file" id="batch-file-direct-calc" accept=".xlsx,.xls" style="display:none;"
+                                data-submodule="direct-calc">
+                            <div class="batch-status-msg" id="batch-status-direct-calc"
+                                style="display:none; margin-top:10px; font-weight:600; font-size:13px;"></div>
+                            <div class="batch-table-container" id="batch-container-direct-calc" style="display:none;">
+                                <table class="data-table" id="batch-table-direct-calc">
+                                    <thead id="batch-thead-direct-calc"></thead>
+                                    <tbody id="batch-tbody-direct-calc"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ==================== 模块 4: 专项节点构造焊 ==================== -->
+                <div class="module-group hidden-pane" id="group-special-details">
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">【4. 专项节点构造焊参数】</span>
+                            <button type="button" class="btn-help-icon" data-schematic="special_details"
+                                title="查看专项节点构造规范条文释义">?</button>
+                        </div>
+                        <div class="card-body">
+                            <form id="form-special-details">
+                                <div class="form-grid-2">
+                                    <div class="form-group">
+                                        <label>较厚板厚度 t_thick (mm):</label>
+                                        <input type="number" id="spec-t_thick" value="16.0" step="0.5"
+                                            class="form-control" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label>较薄板厚度 t_thin (mm):</label>
+                                        <input type="number" id="spec-t_thin" value="10.0" step="0.5"
+                                            class="form-control" required>
+                                    </div>
+                                </div>
+                                <div class="form-grid-2" style="margin-top: 10px;">
+                                    <div class="form-group">
+                                        <label>搭接接头重叠宽 (mm):</label>
+                                        <input type="number" id="spec-overlap_width" value="60.0" step="5.0"
+                                            class="form-control" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label>垫板厚度 (mm):</label>
+                                        <input type="number" id="spec-t_ground_bar" value="14.0" step="0.5"
+                                            class="form-control" required>
+                                    </div>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+
+                    <!-- 专属批量校核卡片: 专项节点构造焊 -->
+                    <div class="card batch-card">
+                        <div class="card-header">
+                            <span class="card-title">【📊 专项构件构造焊 Excel 批量校核】</span>
+                            <div class="batch-view-toggle" id="batch-toggle-special-details" style="display:none;">
+                                <button type="button" class="btn btn-sm btn-primary btn-batch-toggle"
+                                    data-mode="transposed" data-submodule="special-details">🔄 转置对比表</button>
+                                <button type="button" class="btn btn-sm btn-outline btn-batch-toggle" data-mode="flat"
+                                    data-submodule="special-details">📋 宽表视图</button>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <div class="drop-zone" data-submodule="special-details" id="drop-zone-special-details">
+                                <div style="font-size: 26px; margin-bottom: 6px;">📥</div>
+                                <div style="font-weight: 600; color: #1e293b;">点击或拖拽板厚过渡与搭接 Excel 表格至此处批量校核</div>
+                                <div style="font-size: 12px; color: #64748b; margin-top: 4px;">自动核算削斜长度 L_taper 与搭接宽度要求
+                                </div>
+                            </div>
+                            <input type="file" id="batch-file-special-details" accept=".xlsx,.xls" style="display:none;"
+                                data-submodule="special-details">
+                            <div class="batch-status-msg" id="batch-status-special-details"
+                                style="display:none; margin-top:10px; font-weight:600; font-size:13px;"></div>
+                            <div class="batch-table-container" id="batch-container-special-details"
+                                style="display:none;">
+                                <table class="data-table" id="batch-table-special-details">
+                                    <thead id="batch-thead-special-details"></thead>
+                                    <tbody id="batch-tbody-special-details"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ==================== 模块 5: 形式与熔透等级决策 ==================== -->
+                <div class="module-group hidden-pane" id="group-joint-decision">
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">【5. 形式与熔透等级决策参数】</span>
+                            <button type="button" class="btn-help-icon" data-schematic="joint_decision"
+                                title="查看形式与熔透等级决策规范条文释义">?</button>
+                        </div>
+                        <div class="card-body">
+                            <form id="form-joint-decision">
+                                <div class="form-group">
+                                    <label>结构部位大类 (Table 1 Category):</label>
+                                    <select id="dec-structural_category" class="form-control">
+                                        <option value="longitudinal_strength">1. 甲板和船底区域总纵强度构件 (Longitudinal strength members in deck and bottom area)</option>
+                                        <option value="outer_shell_below_draught">2. 结构吃水以下外板边界 (Outer shell boundaries below scantling draught)</option>
+                                        <option value="double_bottom">3. 双层底结构 (Double bottom)</option>
+                                        <option value="corrugated_cofferdam_bhd">4. 槽形舱壁 / 隔离空舱舱壁 (Corrugated / Cofferdam bulkhead)</option>
+                                        <option value="other_structure">5. 其他结构 (Other structure)</option>
+                                    </select>
+                                </div>
+                                <div class="form-group" style="margin-top: 10px;">
+                                    <label>具体接头节点 (Joint Detail):</label>
+                                    <select id="dec-joint_detail" class="form-control">
+                                        <option value="long_strength_general">总纵强度构件的一般连接 (Connections of longitudinal strength members in general)</option>
+                                        <option value="deck_bottom_opening_06L">船中 0.6L 内强力甲板/外板大开口 (>300 mm) 边缘加强或管路穿透 (Figure 5)</option>
+                                    </select>
+                                </div>
+                                <div class="form-grid-2" style="margin-top: 10px;">
+                                    <div class="form-group">
+                                        <label>主要受载板厚 t (mm):</label>
+                                        <input type="number" id="dec-t_as_built" value="20.0" step="1.0" min="2.0"
+                                            max="100.0" class="form-control" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label>实测坡口钝边 f (mm，选填):</label>
+                                        <input type="number" id="dec-f_root_face_actual" step="0.5" min="0.0" max="30.0"
+                                            class="form-control" placeholder="选填，输入以校验 3.0 ~ t/3">
+                                    </div>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+
+                    <!-- 专属批量校核卡片: 形式与熔透等级决策 -->
+                    <div class="card batch-card">
+                        <div class="card-header">
+                            <span class="card-title">【📊 形式与熔透等级 Excel 批量决策】</span>
+                            <div class="batch-view-toggle" id="batch-toggle-joint-decision" style="display:none;">
+                                <button type="button" class="btn btn-sm btn-primary btn-batch-toggle"
+                                    data-mode="transposed" data-submodule="joint-decision">🔄 转置对比表</button>
+                                <button type="button" class="btn btn-sm btn-outline btn-batch-toggle" data-mode="flat"
+                                    data-submodule="joint-decision">📋 宽表视图</button>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <div class="drop-zone" data-submodule="joint-decision" id="drop-zone-joint-decision">
+                                <div style="font-size: 26px; margin-bottom: 6px;">📥</div>
+                                <div style="font-weight: 600; color: #1e293b;">点击或拖拽结构接头清单 Excel 表格至此处批量决策</div>
+                                <div style="font-size: 12px; color: #64748b; margin-top: 4px;">智能匹配全熔透/部分熔透要求与推荐坡口钝边
+                                </div>
+                            </div>
+                            <input type="file" id="batch-file-joint-decision" accept=".xlsx,.xls" style="display:none;"
+                                data-submodule="joint-decision">
+                            <div class="batch-status-msg" id="batch-status-joint-decision"
+                                style="display:none; margin-top:10px; font-weight:600; font-size:13px;"></div>
+                            <div class="batch-table-container" id="batch-container-joint-decision"
+                                style="display:none;">
+                                <table class="data-table" id="batch-table-joint-decision">
+                                    <thead id="batch-thead-joint-decision"></thead>
+                                    <tbody id="batch-tbody-joint-decision"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- 右侧输出栏 (Right Column - Results) -->
+            <div class="workspace-col-right">
+
+                <!-- 综合校核报告卡片 -->
+                <div class="card">
+                    <div class="card-header">
+                        <div style="display: flex; align-items: center; gap: 10px;">
+                            <span class="card-title" id="report-view-title">【规范计算书】常规角焊缝尺寸校核</span>
+                            <div class="view-toggle-group">
+                                <button type="button" id="tab-btn-report" class="btn-view-tab active">📄
+                                    规范计算书视图</button>
+                                <button type="button" id="tab-btn-table" class="btn-view-tab">📊 关键指标表格视图</button>
+                            </div>
+                        </div>
+                        <div class="header-actions">
+                            <button id="btn-export-docx" class="btn btn-sm btn-outline"
+                                title="导出专业 Word 格式规范计算书 (.docx)">
+                                📥 导出 Word 计算书
+                            </button>
+                            <button id="btn-export-md" class="btn btn-sm btn-outline"
+                                title="导出高保真 Markdown 规范计算书 (.md)">
+                                📝 导出 Markdown
+                            </button>
+                        </div>
+                    </div>
+                    <div class="card-body" style="padding: 16px;">
+
+                        <!-- 视图 1: Markdown 规范计算书视图 -->
+                        <div id="view-report" class="report-content" style="display: block;">
+                            <div style="text-align:center; padding: 40px 0; color: #94a3b8;">
+                                正在执行 DNV Pt.3 Ch.13 焊接规范计算...
+                            </div>
+                        </div>
+
+                        <!-- 视图 2: 关键指标表格视图 -->
+                        <div id="view-table" style="display: none;">
+                            <div class="table-responsive">
+                                <table class="data-table" id="indicators-table">
+                                    <thead>
+                                        <tr>
+                                            <th>指标参数名称</th>
+                                            <th style="text-align:center;">符号</th>
+                                            <th style="text-align:center;">计算结果数值</th>
+                                            <th style="text-align:center;">单位</th>
+                                            <th>规范依据条文</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="indicators-tbody">
+                                        <tr>
+                                            <td colspan="5"
+                                                style="text-align: center; color: #94a3b8; padding: 30px 0;">
+                                                请先点击上方“⚡ 立即校核计算”
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+
+            </div>
+
+        </div>
+
+    </main>
+
+    <!-- 规范图例与条文释义弹窗 (Modal) - 纯粹展示规范条文，绝无快捷应用 -->
+    <div id="modal-schematic" class="modal-overlay" style="display: none;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modal-title" class="modal-title">规范图例与条文释义</h3>
+                <button type="button" class="modal-close" id="modal-close-btn">&times;</button>
+            </div>
+            <div class="modal-body" id="modal-body-content">
+                <div id="modal-desc" class="modal-desc"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-primary" id="btn-modal-confirm">我知道了 (Close)</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 统一前端控制器 JS 引用 -->
+    <script src="js/api.js?v=20261208_v3"></script>
+    <script src="js/app.js?v=20261208_v3"></script>
+</body>
+
+</html>

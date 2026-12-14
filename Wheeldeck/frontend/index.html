@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>车辆甲板轮印载荷计算与轻量化寻优</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+
+    <!-- 顶部应用栏 -->
+    <header class="top-header">
+        <div class="brand-box">
+            <span class="brand-icon">🚗</span>
+            <div>
+                <div class="brand-title">车辆甲板轮印载荷计算与构件寻优</div>
+                <div class="brand-subtitle">规范依据: DNV-RU-SHIP Pt.3 Ch.10 Sec.5</div>
+            </div>
+        </div>
+        <div class="header-actions">
+            <button id="btn-run-opt-header" class="btn btn-success" title="执行遗传算法全局寻优">
+                ⚡ 开始寻优计算
+            </button>
+            <button id="btn-export-profile" class="btn btn-outline" title="将当前输入的全部参数导出为 JSON 文件">
+                💾 导出方案数据
+            </button>
+            <button id="btn-import-profile" class="btn btn-outline" title="导入已有方案 JSON 文件">
+                📂 导入方案数据
+            </button>
+            <button id="btn-reset-defaults" class="btn btn-outline" title="恢复为系统内置标准示例数据">
+                🔄 重置默认
+            </button>
+        </div>
+    </header>
+
+    <!-- 主工作区 -->
+    <main class="app-container">
+
+        <!-- 主功能切换选项卡 -->
+        <div class="nav-tabs">
+            <button class="nav-tab-item active" data-tab="tab-opt">
+                🧬 车辆甲板轻量化寻优
+            </button>
+            <button class="nav-tab-item" data-tab="tab-manual">
+                🔍 自定义截面规范校核
+            </button>
+        </div>
+
+        <!-- ================================================================= -->
+        <!-- Tab 1: 全局寻优界面 -->
+        <!-- ================================================================= -->
+        <div id="tab-opt" class="tab-pane active">
+            <div class="split-workspace">
+
+                <!-- 左栏: 参数输入与载荷列表 (520px) -->
+                <div class="workspace-col-left">
+
+                    <!-- 卡片 1: 总体尺度与设计工况 -->
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">【1. 计算工况与参数】</span>
+                        </div>
+                        <div class="card-body">
+                            <div class="form-grid">
+                                <div class="form-group">
+                                    <label class="form-label" for="opt-d">甲板宽度 B (m):</label>
+                                    <input type="number" id="opt-d" class="form-control" value="30.0" step="0.5">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="opt-state">设计工况 (Load Case):</label>
+                                    <select id="opt-state" class="form-control">
+                                        <option value="1">港内工况 (At Harbour, AC-I)</option>
+                                        <option value="2">海上工况 (At Seas, AC-II)</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="opt-tc-plate">板腐蚀余量 tc_plate (mm):</label>
+                                    <input type="number" id="opt-tc-plate" class="form-control" value="1.5" step="0.5">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="opt-tc-stiff">骨材腐蚀余量 tc_stiff (mm):</label>
+                                    <input type="number" id="opt-tc-stiff" class="form-control" value="1.0" step="0.5">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 卡片 2: 构件布局搜索空间 -->
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">【2. 构件布局搜索空间 (mm)】</span>
+                        </div>
+                        <div class="card-body">
+                            <div class="form-grid">
+                                <div class="form-group col-span-2">
+                                    <label class="form-label">跨距 l 范围 (min ~ max) 与步长 (mm):</label>
+                                    <div class="range-inputs">
+                                        <input type="number" id="opt-l-min" class="form-control" value="2000.0"
+                                            step="50">
+                                        <span class="range-separator">~</span>
+                                        <input type="number" id="opt-l-max" class="form-control" value="3500.0"
+                                            step="50">
+                                        <span class="range-separator">步长:</span>
+                                        <input type="number" id="opt-l-step" class="form-control"
+                                            style="max-width: 80px;" value="10.0" step="5">
+                                    </div>
+                                </div>
+                                <div class="form-group col-span-2">
+                                    <label class="form-label">间距 b 范围 (min ~ max) 与步长 (mm):</label>
+                                    <div class="range-inputs">
+                                        <input type="number" id="opt-b-min" class="form-control" value="400.0"
+                                            step="20">
+                                        <span class="range-separator">~</span>
+                                        <input type="number" id="opt-b-max" class="form-control" value="800.0"
+                                            step="20">
+                                        <span class="range-separator">步长:</span>
+                                        <input type="number" id="opt-b-step" class="form-control"
+                                            style="max-width: 80px;" value="5.0" step="5">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 卡片 3: 规范强度与应力参数 -->
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">【3. 规范强度与应力参数】</span>
+                            <button id="btn-sync-all-rows" class="btn btn-outline btn-sm" title="将当前强度与应力设置一键同步给载荷表所有行">
+                                📋 同步至表格所有行
+                            </button>
+                        </div>
+                        <div class="card-body">
+                            <div class="form-grid">
+                                <div class="form-group">
+                                    <label class="form-label" for="opt-reh">屈服极限 ReH (N/mm²):</label>
+                                    <select id="opt-reh" class="form-control">
+                                        <option value="235.0">235.0 (NV-A/B/D)</option>
+                                        <option value="315.0">315.0 (NV-A32)</option>
+                                        <option value="355.0">355.0 (NV-A36)</option>
+                                        <option value="390.0">390.0 (NV-A40)</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="opt-sigmahg">梁正应力 σhg (N/mm²):</label>
+                                    <input type="number" id="opt-sigmahg" class="form-control" value="80.0" step="5">
+                                </div>
+                                <div class="form-group col-span-2">
+                                    <label class="form-label">骨材系数 αs / βs / Cs_max:</label>
+                                    <div class="range-inputs">
+                                        <select id="opt-alphas" class="form-control">
+                                            <option value="1.0">1.0</option>
+                                            <option value="0.0">0.0</option>
+                                        </select>
+                                        <select id="opt-betas" class="form-control">
+                                            <option value="0.95">0.95 (港内)</option>
+                                            <option value="1.10">1.10 (海上)</option>
+                                            <option value="0.85">0.85</option>
+                                            <option value="1.00">1.00</option>
+                                            <option value="1.15">1.15</option>
+                                            <option value="1.20">1.20</option>
+                                        </select>
+                                        <select id="opt-cs-max" class="form-control">
+                                            <option value="0.85">0.85</option>
+                                            <option value="0.95">0.95</option>
+                                            <option value="1.00">1.00</option>
+                                            <option value="1.15">1.15</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="form-group col-span-2">
+                                    <label class="form-label">甲板系数 αa / βa / Ca_max:</label>
+                                    <div class="range-inputs">
+                                        <select id="opt-alphaa" class="form-control">
+                                            <option value="1.0">1.0</option>
+                                            <option value="0.5">0.5</option>
+                                            <option value="0.0">0.0</option>
+                                        </select>
+                                        <select id="opt-betaa" class="form-control">
+                                            <option value="1.90">1.90 (港内)</option>
+                                            <option value="2.00">2.00 (海上)</option>
+                                            <option value="1.80">1.80</option>
+                                            <option value="2.10">2.10</option>
+                                        </select>
+                                        <select id="opt-ca-max" class="form-control">
+                                            <option value="1.80">1.80</option>
+                                            <option value="2.00">2.00</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="opt-g">重力加速度 g (m/s²):</label>
+                                    <input type="number" id="opt-g" class="form-control" value="9.81" step="0.01">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="opt-az">波浪垂向加速度 az (m/s²):</label>
+                                    <input type="number" id="opt-az" class="form-control" value="4.50" step="0.1">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 卡片 4: 算法迭代参数 -->
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">【4. 算法迭代参数】</span>
+                        </div>
+                        <div class="card-body">
+                            <div class="form-grid">
+                                <div class="form-group">
+                                    <label class="form-label" for="opt-pop">种群数量 (Pop Size):</label>
+                                    <input type="number" id="opt-pop" class="form-control" value="80" step="10">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="opt-gen">最大代数 (Generations):</label>
+                                    <input type="number" id="opt-gen" class="form-control" value="25" step="5">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 卡片 5: 轮印载荷定义表格 -->
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">【5. 各甲板轮印载荷定义】</span>
+                            <div style="display: flex; gap: 6px;">
+                                <button id="btn-add-load" class="btn btn-outline btn-sm">➕ 新增</button>
+                                <button id="btn-edit-load" class="btn btn-outline btn-sm">✏️ 编辑</button>
+                                <button id="btn-delete-load" class="btn btn-danger-outline btn-sm">🗑️ 删除</button>
+                                <button id="btn-import-excel" class="btn btn-outline btn-sm"
+                                    title="导入 Excel 或 CSV 载荷表">📁 导入表格</button>
+                            </div>
+                        </div>
+                        <div class="card-body" style="padding: 0;">
+                            <div class="table-responsive" style="max-height: 240px;">
+                                <table id="table-loads" class="data-table">
+                                    <thead>
+                                        <tr>
+                                            <th>甲板层</th>
+                                            <th>轴重 Q (t)</th>
+                                            <th>车轮数 n0</th>
+                                            <th>长 a1 (mm)</th>
+                                            <th>宽 b1 (mm)</th>
+                                            <th>屈服 ReH</th>
+                                            <th>梁应力 σhg</th>
+                                            <th>垂向 az</th>
+                                            <th>骨材系数</th>
+                                            <th>甲板系数</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <!-- Dynamic load rows -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- 右栏: 优化结果与推荐选型 (紧凑无冗余空白) -->
+                <div class="workspace-col-right">
+
+                    <!-- 状态徽章与实时迭代进度 -->
+                    <div id="opt-status-badge" class="status-badge idle">
+                        <span id="opt-status-text">等待优化计算...</span>
+                        <div class="progress-bar-container" id="opt-progress-box"
+                            style="display: none; max-width: 280px;">
+                            <div id="opt-progress-inner" class="progress-bar-inner"></div>
+                        </div>
+                    </div>
+
+                    <!-- 方案切换与 Excel 导出栏 (保留唯一导出Excel入口) -->
+                    <div class="candidate-bar">
+                        <div class="candidate-selector">
+                            <label for="select-candidate"
+                                style="font-weight: 700; font-size: 13.5px; white-space: nowrap;">
+                                方案切换 (Top 10):
+                            </label>
+                            <select id="select-candidate" class="form-control" style="font-weight: 600;">
+                                <option value="-1">暂无候选方案 (请先点击【开始寻优计算】)</option>
+                            </select>
+                        </div>
+                        <button id="btn-export-excel-card" class="btn btn-outline btn-sm" disabled>
+                            📊 导出 Excel 计算报告
+                        </button>
+                    </div>
+
+                    <!-- 🌟 推荐最小骨材规格卡片 -->
+                    <div class="recommend-card">
+                        <div class="recommend-title">
+                            🌟 【推荐满足的最小骨材与板厚规格】
+                        </div>
+                        <div id="rec-card-content" class="recommend-text">
+                            运行寻优算法后，将在此处直接呈现各甲板推荐满足的最小球扁钢规格 (HP) 与最小板厚，无需图形渲染即可直观查看选型结论。
+                        </div>
+                    </div>
+
+                    <!-- 结果表格展示卡片 (紧凑展示包络表与明细表) -->
+                    <div class="card mb-3">
+                        <div class="card-header" style="padding-bottom: 0; background: #ffffff;">
+                            <div class="sub-tabs">
+                                <button class="sub-tab-btn active" data-subtab="subtab-envelope">
+                                    🏆 各甲板最终包络选型 (Envelopes)
+                                </button>
+                                <button class="sub-tab-btn" data-subtab="subtab-cases">
+                                    📋 各工况详细计算尺寸表 (All Cases)
+                                </button>
+                            </div>
+                        </div>
+                        <div class="card-body" style="padding: 10px 14px;">
+
+                            <!-- 1. 包络选型表 -->
+                            <div id="subtab-envelope" class="sub-tab-content active">
+                                <div class="table-responsive" style="max-height: 200px;">
+                                    <table id="table-envelopes" class="data-table">
+                                        <thead>
+                                            <tr>
+                                                <th>甲板层</th>
+                                                <th>包含工况数</th>
+                                                <th>包络要求净模数 (cm³)</th>
+                                                <th>实际提供净模数 (cm³)</th>
+                                                <th>推荐毛板厚 (mm)</th>
+                                                <th>对应净板厚 (mm)</th>
+                                                <th>推荐球扁钢规格</th>
+                                                <th>单甲板毛重 (kg/m)</th>
+                                                <th>垂直毛厚 (mm)</th>
+                                                <th>平行毛厚 (mm)</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr>
+                                                <td colspan="10" style="color: var(--text-muted); padding: 18px;">暂无优化结果
+                                                </td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+
+                            <!-- 2. 所有工况明细表 -->
+                            <div id="subtab-cases" class="sub-tab-content">
+                                <div class="table-responsive" style="max-height: 200px;">
+                                    <table id="table-cases" class="data-table">
+                                        <thead>
+                                            <tr>
+                                                <th>序号</th>
+                                                <th>甲板工况</th>
+                                                <th>轴重 (t)</th>
+                                                <th>要求 Z (cm³)</th>
+                                                <th>提供 Z (cm³)</th>
+                                                <th>工况毛厚 (mm)</th>
+                                                <th>工况推荐骨材</th>
+                                                <th>工况单重 (kg/m)</th>
+                                                <th>垂直板厚</th>
+                                                <th>垂直骨材</th>
+                                                <th>平行板厚</th>
+                                                <th>平行骨材</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr>
+                                                <td colspan="12" style="color: var(--text-muted); padding: 18px;">暂无工况明细
+                                                </td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+
+                        </div>
+                    </div>
+
+                    <!-- 📝 规范校核计算书板块 (置于右栏此区域，与左侧列底部对齐) -->
+                    <div class="card report-section-card" id="opt-report-card">
+                        <div class="card-header report-section-header">
+                            <span class="card-title report-section-title">
+                                📝 规范校核计算书 (Specification Calculation Report)
+                            </span>
+                            <div class="report-section-actions">
+                                <button id="btn-export-docx-opt" class="btn btn-outline btn-sm"
+                                    title="导出为规整专业的 Word 文件 (.docx)" disabled>
+                                    📄 导出 Word (.docx)
+                                </button>
+                                <button id="btn-export-md-opt" class="btn btn-outline btn-sm"
+                                    title="导出包含 LaTeX 可视化公式的 Markdown 文件 (.md)" disabled>
+                                    📝 导出 Markdown (.md)
+                                </button>
+                                <button id="btn-copy-md-opt" class="btn btn-outline btn-sm" title="复制 Markdown 内容至剪贴板"
+                                    disabled>
+                                    📋 复制内容
+                                </button>
+                                <button id="btn-toggle-view-opt" class="btn btn-outline btn-sm"
+                                    title="切换富文本渲染视图 / Markdown 源码">
+                                    👁️ 切换源码/视图
+                                </button>
+                            </div>
+                        </div>
+                        <div class="card-body report-section-body">
+                            <div id="opt-markdown-rendered" class="markdown-body">
+                                <p style="color: var(--text-muted); text-align: center; padding: 24px;">
+                                    请点击上方【⚡ 开始寻优计算】，计算完成后将在此以 Markdown + LaTeX 美观呈现各甲板包络、单算清单及规范公式推导。
+                                </p>
+                            </div>
+                            <textarea id="opt-markdown-raw" class="report-textbox"
+                                style="display: none; width: 100%; min-height: 420px;"></textarea>
+                        </div>
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <!-- ================================================================= -->
+        <!-- Tab 2: 自定义截面规范校核 (Manual Check) -->
+        <!-- ================================================================= -->
+        <div id="tab-manual" class="tab-pane">
+            <div class="split-workspace">
+
+                <!-- 左栏: 手工输入 (520px) -->
+                <div class="workspace-col-left">
+
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">【1. 骨材跨长与间距】</span>
+                        </div>
+                        <div class="card-body">
+                            <div class="form-grid">
+                                <div class="form-group">
+                                    <label class="form-label" for="man-l">骨材跨长 l (mm):</label>
+                                    <input type="number" id="man-l" class="form-control" value="2400.0" step="50">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="man-b">骨材间距 b (mm):</label>
+                                    <input type="number" id="man-b" class="form-control" value="600.0" step="20">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">【2. 选用甲板轮印载荷】</span>
+                        </div>
+                        <div class="card-body">
+                            <div class="form-group">
+                                <label class="form-label" for="man-select-deck">关联校核的甲板车轮工况:</label>
+                                <select id="man-select-deck" class="form-control">
+                                    <!-- Populated dynamically from loads table -->
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">【3. 实际构件尺寸 - 供应力校核】</span>
+                        </div>
+                        <div class="card-body">
+                            <div class="form-grid">
+                                <div class="form-group">
+                                    <label class="form-label" for="man-t">甲板毛板厚 t_act (mm):</label>
+                                    <input type="number" id="man-t" class="form-control" value="16.0" step="0.5">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="man-bhw">球扁钢高度 bhw (mm):</label>
+                                    <input type="number" id="man-bhw" class="form-control" value="200.0" step="10">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="man-btw">球扁钢厚度 btw (mm):</label>
+                                    <input type="number" id="man-btw" class="form-control" value="10.0" step="0.5">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="man-tc-plate">板腐蚀余量 tc_plate (mm):</label>
+                                    <input type="number" id="man-tc-plate" class="form-control" value="1.5" step="0.5">
+                                </div>
+                                <div class="form-group col-span-2">
+                                    <label class="form-label" for="man-tc-stiff">骨材腐蚀余量 tc_stiff (mm):</label>
+                                    <input type="number" id="man-tc-stiff" class="form-control" value="1.0" step="0.5">
+                                </div>
+                            </div>
+                            <div style="margin-top: 14px;">
+                                <button id="btn-run-manual" class="btn btn-primary" style="width: 100%;">
+                                    ⚡ 执行自定义截面规范校核
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- 右栏: 校核结论与计算书 -->
+                <div class="workspace-col-right">
+
+                    <!-- 状态徽章 -->
+                    <div id="man-status-badge" class="status-badge idle">
+                        <span id="man-status-text">等待校核...</span>
+                    </div>
+
+                    <!-- 结果对比表格 -->
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">【截面模数与板厚校核结论】</span>
+                        </div>
+                        <div class="card-body" style="padding: 0;">
+                            <div class="table-responsive">
+                                <table id="table-man-results" class="data-table">
+                                    <thead>
+                                        <tr>
+                                            <th>校核方向 / 工况</th>
+                                            <th>要求 Z (cm³)</th>
+                                            <th>提供 Z (cm³)</th>
+                                            <th>模数判定</th>
+                                            <th>要求板厚 (mm)</th>
+                                            <th>提供净板厚 (毛板厚)</th>
+                                            <th>板厚判定</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td colspan="7" style="color: var(--text-muted); padding: 20px;">
+                                                点击左侧【执行自定义截面规范校核】查看结论</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 自定义截面详细规范校核报告 (支持 Markdown 渲染与 Word/MD 导出) -->
+                    <div class="card" style="margin-top: 14px;">
+                        <div class="card-header">
+                            <span class="card-title">📝 【详细规范校核报告】</span>
+                            <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                                <button id="btn-export-docx-man" class="btn btn-outline btn-sm" disabled>📄 导出
+                                    Word</button>
+                                <button id="btn-export-md-man" class="btn btn-outline btn-sm" disabled>📝 导出
+                                    Markdown</button>
+                                <button id="btn-copy-man-report" class="btn btn-outline btn-sm">📋 复制内容</button>
+                                <button id="btn-toggle-view-man" class="btn btn-outline btn-sm">👁️ 切换源码</button>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <div id="man-markdown-rendered" class="markdown-body">
+                                <p style="color: var(--text-muted); text-align: center; padding: 24px;">
+                                    点击左侧【执行自定义截面规范校核】后，将在此呈现排版清晰、红蓝高亮的规范校核书。
+                                </p>
+                            </div>
+                            <textarea id="man-markdown-raw" class="report-textbox"
+                                style="display: none; width: 100%; min-height: 360px;"></textarea>
+                        </div>
+                    </div>
+
+                </div>
+
+            </div>
+        </div>
+
+    </main>
+
+    <!-- 隐藏式文件上传 Input -->
+    <input type="file" id="input-profile-file" accept=".json" style="display: none;">
+    <input type="file" id="input-excel-file" accept=".xlsx,.xls,.csv" style="display: none;">
+
+    <!-- 载荷编辑/新增弹窗 Modal -->
+    <div id="modal-load" class="modal-overlay">
+        <div class="modal-content">
+            <div class="modal-header">
+                <span id="modal-load-title" class="modal-title">新增甲板轮印载荷工况</span>
+                <button id="btn-modal-close" class="modal-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-grid">
+                    <div class="form-group col-span-2">
+                        <label class="form-label" for="dlg-deck">所属甲板层 (支持选择或直接输入):</label>
+                        <input type="text" id="dlg-deck" class="form-control" list="deck-datalist" value="Deck 1">
+                        <datalist id="deck-datalist">
+                            <option value="Deck 1"></option>
+                            <option value="Deck 2"></option>
+                            <option value="Deck 3"></option>
+                            <option value="Main Deck"></option>
+                        </datalist>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="dlg-q">轴重 / 轮载 Q (t):</label>
+                        <input type="number" id="dlg-q" class="form-control" value="25.0" step="0.5">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="dlg-n0">印痕车轮数 n0:</label>
+                        <input type="number" id="dlg-n0" class="form-control" value="2" step="1">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="dlg-a1">长边 a1 (mm):</label>
+                        <input type="number" id="dlg-a1" class="form-control" value="250.0" step="10">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="dlg-b1">短边 b1 (mm):</label>
+                        <input type="number" id="dlg-b1" class="form-control" value="150.0" step="10">
+                    </div>
+
+                    <div class="form-group col-span-2"
+                        style="border-top: 1px dashed var(--border); padding-top: 8px; margin-top: 4px;">
+                        <span style="font-size: 12px; font-weight: 700; color: var(--primary);">【该层专属材料与应力参数
+                            (可选，留空将沿用全局设置)】</span>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="dlg-reh">屈服极限 ReH (N/mm²):</label>
+                        <select id="dlg-reh" class="form-control">
+                            <option value="235.0">235.0 (NV-A/B/D)</option>
+                            <option value="315.0">315.0 (NV-A32)</option>
+                            <option value="355.0">355.0 (NV-A36)</option>
+                            <option value="390.0">390.0 (NV-A40)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="dlg-sigmahg">梁正应力 σhg (N/mm²):</label>
+                        <input type="number" id="dlg-sigmahg" class="form-control" value="80.0" step="5">
+                    </div>
+                    <div class="form-group col-span-2">
+                        <label class="form-label" for="dlg-az">波浪垂向加速度 az (m/s²):</label>
+                        <input type="number" id="dlg-az" class="form-control" value="4.50" step="0.1">
+                    </div>
+                    <div class="form-group col-span-2">
+                        <label class="form-label">骨材系数 αs / βs / Cs_max:</label>
+                        <div class="range-inputs">
+                            <select id="dlg-alphas" class="form-control">
+                                <option value="1.0">1.0</option>
+                                <option value="0.0">0.0</option>
+                            </select>
+                            <select id="dlg-betas" class="form-control">
+                                <option value="0.95">0.95</option>
+                                <option value="1.10">1.10</option>
+                                <option value="0.85">0.85</option>
+                                <option value="1.00">1.00</option>
+                            </select>
+                            <select id="dlg-cs-max" class="form-control">
+                                <option value="0.85">0.85</option>
+                                <option value="0.95">0.95</option>
+                                <option value="1.00">1.00</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-group col-span-2">
+                        <label class="form-label">甲板系数 αa / βa / Ca_max:</label>
+                        <div class="range-inputs">
+                            <select id="dlg-alphaa" class="form-control">
+                                <option value="1.0">1.0</option>
+                                <option value="0.5">0.5</option>
+                                <option value="0.0">0.0</option>
+                            </select>
+                            <select id="dlg-betaa" class="form-control">
+                                <option value="1.90">1.90</option>
+                                <option value="2.00">2.00</option>
+                                <option value="1.80">1.80</option>
+                            </select>
+                            <select id="dlg-ca-max" class="form-control">
+                                <option value="1.80">1.80</option>
+                                <option value="2.00">2.00</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="btn-modal-cancel" class="btn btn-outline">取消</button>
+                <button id="btn-modal-save" class="btn btn-primary">确认保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast 容器 -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- 脚本引用 -->
+    <script src="js/api.js"></script>
+    <script src="js/markdown_renderer.js"></script>
+    <script src="js/app.js"></script>
+</body>
+
+</html>

@@ -1,0 +1,1368 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>肘板设计与截面力学校核系统 - DNV-RU-SHIP Pt.3</title>
+    <link rel="stylesheet" href="css/katex.min.css">
+    <link rel="stylesheet" href="css/style.css?v=20261118_v2">
+    <script src="js/katex.min.js"></script>
+    <script src="js/markdown_renderer.js?v=20261118_v2"></script>
+    <style>
+        .split-workspace {
+            display: grid;
+            grid-template-columns: minmax(460px, 520px) 1fr;
+            gap: 18px;
+            align-items: start;
+        }
+
+        @media (max-width: 1180px) {
+            .split-workspace {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .drop-zone {
+            border: 2px dashed var(--border-strong);
+            border-radius: var(--radius-md);
+            padding: 16px;
+            text-align: center;
+            background: #fafafa;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            margin-bottom: 10px;
+        }
+
+        .drop-zone:hover,
+        .drop-zone.dragover {
+            border-color: var(--primary);
+            background: var(--primary-light);
+        }
+
+        .batch-table-wrapper {
+            max-height: 440px;
+            overflow: auto;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            background: #ffffff;
+        }
+
+        .batch-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+            white-space: nowrap;
+        }
+
+        .batch-table th {
+            background: #f1f5f9;
+            padding: 8px 12px;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            border-bottom: 2px solid var(--border);
+            text-align: left;
+        }
+
+        .batch-table td {
+            padding: 6px 12px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .sub-tabs-bar {
+            display: flex;
+            gap: 4px;
+            border-bottom: 1px solid #e2e8f0;
+            margin-top: 12px;
+            margin-bottom: 12px;
+        }
+
+        .sub-tab-btn {
+            background: transparent;
+            border: none;
+            border-bottom: 2px solid transparent;
+            padding: 8px 16px;
+            font-size: 13px;
+            font-weight: 600;
+            color: #64748b;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .sub-tab-btn:hover {
+            color: #2563eb;
+        }
+
+        .sub-tab-btn.active {
+            color: #2563eb;
+            border-bottom-color: #2563eb;
+            background: #ffffff;
+        }
+
+        .sub-tab-content {
+            display: none;
+        }
+
+        .sub-tab-content.active {
+            display: block;
+        }
+
+        .batch-group-header td {
+            background: #eff6ff !important;
+            color: #1d4ed8 !important;
+            font-weight: 700;
+            font-size: 12.5px;
+            border-top: 2px solid #bfdbfe !important;
+            border-bottom: 1px solid #bfdbfe !important;
+            padding: 7px 12px;
+        }
+
+        .param-code-pill {
+            font-family: "JetBrains Mono", Consolas, monospace;
+            font-size: 11.5px;
+            font-weight: 600;
+            color: #0f172a;
+            background: #f1f5f9;
+            padding: 1px 6px;
+            border-radius: 3px;
+            border: 1px solid #e2e8f0;
+            white-space: nowrap;
+        }
+
+        .unit-badge {
+            display: inline-block;
+            padding: 1px 6px;
+            font-size: 11px;
+            color: #475569;
+            background: #f1f5f9;
+            border-radius: 3px;
+        }
+
+        .result-badge {
+            padding: 10px 14px;
+            border-radius: 6px;
+            font-size: 13.5px;
+            font-weight: 600;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .badge-pass {
+            background: #dcfce7;
+            color: #15803d;
+            border: 1px solid #86efac;
+        }
+
+        .badge-fail {
+            background: #fee2e2;
+            color: #b91c1c;
+            border: 1px solid #fca5a5;
+        }
+
+        .badge-info {
+            background: #eff6ff;
+            color: #1d4ed8;
+            border: 1px solid #bfdbfe;
+        }
+
+        .btn-help {
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #e2e8f0;
+            color: #475569;
+            font-size: 11.5px;
+            font-weight: 700;
+            margin-left: 6px;
+            vertical-align: middle;
+            border: none;
+            transition: all 0.2s;
+        }
+
+        .btn-help:hover {
+            background: #2563eb;
+            color: #ffffff;
+        }
+
+        /* 模态弹窗 */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(15, 23, 42, 0.6);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            backdrop-filter: blur(2px);
+        }
+
+        .modal-overlay.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: #ffffff;
+            border-radius: 12px;
+            max-width: 860px;
+            width: 90%;
+            max-height: 85vh;
+            overflow-y: auto;
+            padding: 24px;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2);
+            position: relative;
+        }
+
+        .modal-close {
+            position: absolute;
+            top: 16px;
+            right: 18px;
+            background: transparent;
+            border: none;
+            font-size: 20px;
+            cursor: pointer;
+            color: #64748b;
+        }
+
+        .modal-close:hover {
+            color: #0f172a;
+        }
+
+        .metric-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+
+        .metric-table th {
+            background: #f8fafc;
+            padding: 8px 12px;
+            border-bottom: 2px solid var(--border);
+            text-align: left;
+            font-weight: 700;
+            color: #334155;
+        }
+
+        .metric-table td {
+            padding: 8px 12px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .metric-table tr:hover td {
+            background: #f8fafc;
+        }
+    </style>
+</head>
+
+<body>
+    <!-- 顶部顶栏 -->
+    <header class="top-header">
+        <div class="brand-box">
+            <span class="brand-icon">📐</span>
+            <div>
+                <div class="brand-title">肘板设计与截面力学校核系统 (Bracket Design)</div>
+                <div class="brand-subtitle">规范依据: DNV-RU-SHIP Pt.3 Ch.3 Sec.6, Sec.7 & Ch.10 | 骨材端部肘板、防倾肘板与截面力学微服务</div>
+            </div>
+        </div>
+        <div class="header-actions">
+            <button type="button" class="btn btn-success" id="btn-top-calc">⚡ 立即校核计算</button>
+            <button type="button" class="btn btn-outline" id="btn-top-template">📥 下载 Excel 模板</button>
+            <button type="button" class="btn btn-outline" id="btn-top-import">📊 导入 Excel 批量计算</button>
+            <button type="button" class="btn btn-outline" id="btn-top-export">📑 导出计算结果</button>
+            <button type="button" class="btn btn-outline" id="btn-top-reset">🔄 恢复默认</button>
+            <span class="status-badge status-success" id="service-status">● 服务运行中 (Port 8016)</span>
+        </div>
+    </header>
+
+    <div class="app-container">
+        <!-- 母型船主尺度与材料同步栏 -->
+        <div class="global-sync-bar">
+            <div class="sync-inputs">
+                <span style="font-weight:700; color:#1e293b; margin-right:4px;">🚢 母型船主尺度与材料:</span>
+                <div class="sync-item"><label>L (m):</label><input type="number" id="sync-L" value="150.0" step="1"></div>
+                <div class="sync-item"><label>ReH (N/mm²):</label><input type="number" id="sync-ReH" value="235.0" step="5"></div>
+                <div class="sync-item"><label>k (材料系数):</label><input type="number" id="sync-k" value="1.000" step="0.001" style="width:72px;" readonly title="依据 DNV Pt.3 Ch.3 Sec.1 [2.2] Table 2 自动根据 ReH 计算"></div>
+                <div class="sync-item"><label>tc (mm):</label><input type="number" id="sync-tc" value="1.5" step="0.5"></div>
+            </div>
+            <div>
+                <button type="button" id="btn-sync-all" class="btn btn-sm btn-outline" style="font-weight:600;">⚡ 一键同步至各子模块</button>
+            </div>
+        </div>
+
+        <!-- 四大专项子模块导航切换选项卡 -->
+        <div class="nav-tabs">
+            <button class="nav-tab-item active" data-tab="end-bracket">
+                <span class="nav-num">①</span>
+                <span>骨材端部肘板推荐设计</span>
+            </button>
+            <button class="nav-tab-item" data-tab="bracket-check">
+                <span class="nav-num">②</span>
+                <span>现有肘板合规校核</span>
+            </button>
+            <button class="nav-tab-item" data-tab="tripping-bracket">
+                <span class="nav-num">③</span>
+                <span>防倾肘板计算与选型</span>
+            </button>
+            <button class="nav-tab-item" data-tab="section-properties">
+                <span class="nav-num">④</span>
+                <span>组合截面力学特性</span>
+            </button>
+        </div>
+
+        <!-- ================================================================= -->
+        <!-- Tab 1: 骨材端部肘板推荐设计 (End Bracket Design) -->
+        <!-- ================================================================= -->
+        <div id="tab-end-bracket" class="tab-pane active">
+            <div class="split-workspace">
+                <div class="workspace-col-left">
+                    <form id="form-end-bracket">
+                        <!-- 卡片 1: 船体与构件位置 -->
+                        <div class="card">
+                            <div class="card-header">
+                                <span class="card-title">【1. 船体与构件位置】</span>
+                                <button type="button" class="btn-help btn-open-schematic" data-schematic="end_bracket" title="查看 DNV 端部肘板几何连接规范图解">?</button>
+                            </div>
+                            <div class="card-body">
+                                <div class="form-grid">
+                                    <div class="form-group">
+                                        <label class="form-label" for="eb-L">规范船长 L (m):</label>
+                                        <input type="number" id="eb-L" name="L" class="form-control" value="200.0" step="1.0" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="eb-location">端部肘板所在结构位置:</label>
+                                        <select id="eb-location" name="location" class="form-control">
+                                            <option value="Other structure">其他结构 (Other structure)</option>
+                                            <option value="Tank/cargo boundary, strength deck or shell">液舱/货舱边界、强力甲板或外板 (Tank/cargo boundary, strength deck or shell)</option>
+                                            <option value="Specified deckhouse/superstructure">指定上层建筑/甲板室 (Specified deckhouse/superstructure)</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="form-group" style="margin-top: 8px;">
+                                    <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+                                        <input type="checkbox" id="eb-smaller_stiffener_to_primary" name="smaller_stiffener_to_primary">
+                                        <span style="font-weight:600; color:#1e293b; font-size:13px;">较小骨材连接至主支撑构件 (PSM) 或舱壁</span>
+                                    </label>
+                                </div>
+                                <div class="form-group" style="margin-top: 4px;">
+                                    <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+                                        <input type="checkbox" id="eb-apply_compression_buckling" name="apply_compression_buckling" checked>
+                                        <span style="font-weight:600; color:#1e293b; font-size:13px;">考虑受压屈曲校核</span>
+                                    </label>
+                                    <div id="eb-compression-note" class="helper-note">
+                                        已假定为受压状态；计入 DNV 规范肘板受压屈曲厚度要求。
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 卡片 2: 材料屈服极限与腐蚀裕量 -->
+                        <div class="card">
+                            <div class="card-header" style="display:flex; justify-content:space-between; align-items:center;">
+                                <span class="card-title">【2. 材料屈服极限与腐蚀裕量】</span>
+                                <button type="button" class="btn btn-sm btn-outline" id="btn-open-dnv-thickness-def" style="color:#1d4ed8; font-weight:600; padding:2px 8px; font-size:12px;">📖 DNV 厚度定义说明...</button>
+                            </div>
+                            <div class="card-body">
+                                <div class="form-group" style="margin-bottom: 8px;">
+                                    <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+                                        <input type="checkbox" id="eb-same_material" name="same_material" checked>
+                                        <span style="font-weight:600; color:#1e293b; font-size:13px;">骨材、肘板及折边加强筋采用相同材料</span>
+                                    </label>
+                                </div>
+
+                                <div id="eb-common-material-box">
+                                    <div class="form-group">
+                                        <label class="form-label" for="eb-common-reh">统一屈服极限 ReH (N/mm²):</label>
+                                        <select id="eb-common-reh" name="bracket_reh" class="form-control">
+                                            <option value="235">235 (NV-NS 普钢, k=1.00)</option>
+                                            <option value="315">315 (NV-32 高强钢, k=0.78)</option>
+                                            <option value="355">355 (NV-36 高强钢, k=0.72)</option>
+                                            <option value="390">390 (NV-40 高强钢, k=0.68)</option>
+                                            <option value="460">460 (NV-47 特高强钢, k=0.62)</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div id="eb-separate-material-box" style="display: none;">
+                                    <div class="form-grid">
+                                        <div class="form-group">
+                                            <label class="form-label" for="eb-stiffener-reh">骨材 ReH (N/mm²):</label>
+                                            <select id="eb-stiffener-reh" name="stiffener_reh" class="form-control">
+                                                <option value="235">235</option>
+                                                <option value="315">315</option>
+                                                <option value="355">355</option>
+                                                <option value="390">390</option>
+                                                <option value="460">460</option>
+                                            </select>
+                                        </div>
+                                        <div class="form-group">
+                                            <label class="form-label" for="eb-bracket-reh">肘板 ReH (N/mm²):</label>
+                                            <select id="eb-bracket-reh" name="bracket_reh_sep" class="form-control">
+                                                <option value="235">235</option>
+                                                <option value="315">315</option>
+                                                <option value="355">355</option>
+                                                <option value="390">390</option>
+                                                <option value="460">460</option>
+                                            </select>
+                                        </div>
+                                        <div class="form-group">
+                                            <label class="form-label" for="eb-edge-reh">折边 ReH (N/mm²):</label>
+                                            <select id="eb-edge-reh" name="edge_reh" class="form-control">
+                                                <option value="235">235</option>
+                                                <option value="315">315</option>
+                                                <option value="355">355</option>
+                                                <option value="390">390</option>
+                                                <option value="460">460</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="form-grid" style="margin-top:10px;">
+                                    <div class="form-group">
+                                        <label class="form-label" for="eb-corrosion_margin">肘板双面总腐蚀裕量 tc (mm):</label>
+                                        <input type="number" id="eb-corrosion_margin" name="corrosion_margin" class="form-control" value="1.5" step="0.1">
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="eb-vol_addition">附加设计储备裕量 tvol,add (mm):</label>
+                                        <input type="number" id="eb-vol_addition" name="vol_addition" class="form-control" value="0.0" step="0.5">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 卡片 3: 连接骨材参数输入 -->
+                        <div class="card">
+                            <div class="card-header">
+                                <span class="card-title">【3. 连接骨材参数输入】</span>
+                            </div>
+                            <div class="card-body">
+                                <div class="form-group" style="margin-bottom: 8px;">
+                                    <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+                                        <input type="checkbox" id="eb-z_source" name="z_source_check" checked>
+                                        <span style="font-weight:600; color:#1e293b; font-size:13px;">直接输入所需剖面模数 Zreq（用于确定肘板尺寸）</span>
+                                    </label>
+                                </div>
+
+                                <!-- 模式 A: 直接输入模数 -->
+                                <div id="eb-z-required-frame">
+                                    <div class="form-grid">
+                                        <div class="form-group">
+                                            <label class="form-label" for="eb-section_modulus">所需模数 Zreq (cm³):</label>
+                                            <input type="number" id="eb-section_modulus" name="section_modulus" class="form-control" value="380.0" step="1.0" required>
+                                        </div>
+                                        <div class="form-group">
+                                            <label class="form-label" for="eb-hstf">骨材高度 hstf (mm):</label>
+                                            <input type="number" id="eb-hstf" name="hstf" class="form-control" value="240.0" step="1.0" required>
+                                        </div>
+                                        <div class="form-group">
+                                            <label class="form-label" for="eb-tw_net">净腹板厚 tw,net (mm):</label>
+                                            <input type="number" id="eb-tw_net" name="tw_net" class="form-control" value="10.0" step="0.5">
+                                        </div>
+                                    </div>
+                                    <div id="eb-z-direct-note" class="helper-note">
+                                        采用输入值 Zreq = 380 cm³；未输入骨材截面尺寸时不进行实际截面模数校验。
+                                    </div>
+                                </div>
+
+                                <!-- 模式 B: 精确截面尺寸输入 -->
+                                <div id="eb-z-actual-frame" style="display: none;">
+                                    <div style="display:grid; grid-template-columns: 1fr 150px; gap:12px; align-items:start; margin-bottom:10px;">
+                                        <div>
+                                            <div class="form-group" style="margin-bottom:8px;">
+                                                <label class="form-label" for="eb-stiffener_type">骨材截面类型 =</label>
+                                                <select id="eb-stiffener_type" name="stiffener_type" class="form-control">
+                                                    <option value="Bulb bars">球扁钢 (Bulb bars)</option>
+                                                    <option value="Flat bars">扁钢 (Flat bars)</option>
+                                                    <option value="Angle, L2, L3 bars">角钢 (Angle, L2, L3 bars)</option>
+                                                    <option value="T-bars">T型钢 (T-bars)</option>
+                                                </select>
+                                            </div>
+                                            <div class="form-grid">
+                                                <div class="form-group">
+                                                    <label class="form-label" for="eb-b">带板宽 b (mm):</label>
+                                                    <input type="number" id="eb-b" name="b" class="form-control" value="800.0" step="10.0">
+                                                </div>
+                                                <div class="form-group">
+                                                    <label class="form-label" for="eb-tp">带板厚 tp (mm):</label>
+                                                    <input type="number" id="eb-tp" name="tp" class="form-control" value="12.0" step="0.5">
+                                                </div>
+                                                <div class="form-group">
+                                                    <label class="form-label" for="eb-hw">腹板高 hw (mm):</label>
+                                                    <input type="number" id="eb-hw" name="hw" class="form-control" value="240.0" step="1.0">
+                                                </div>
+                                                <div class="form-group">
+                                                    <label class="form-label" for="eb-tw">腹板厚 tw (mm):</label>
+                                                    <input type="number" id="eb-tw" name="tw" class="form-control" value="10.0" step="0.5">
+                                                </div>
+                                                <div class="form-group" id="group-eb-bf">
+                                                    <label class="form-label" for="eb-bf">面板宽 bf (mm):</label>
+                                                    <input type="number" id="eb-bf" name="bf" class="form-control" value="100.0" step="1.0">
+                                                </div>
+                                                <div class="form-group" id="group-eb-tf">
+                                                    <label class="form-label" for="eb-tf">面板厚 tf (mm):</label>
+                                                    <input type="number" id="eb-tf" name="tf" class="form-control" value="10.0" step="0.5">
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="profile-preview-box">
+                                            <img id="eb-profile-img" class="profile-preview-img" src="images/Bulb.png" alt="Profile">
+                                            <div id="eb-profile-img-label" style="font-size:11px; color:#64748b; margin-top:4px;">球扁钢截面</div>
+                                        </div>
+                                    </div>
+                                    <div class="helper-note" id="eb-calc-z-badge" style="background:#eff6ff; border-left-color:#2563eb; color:#1e40af;">
+                                        ⚡ 计算所得净截面模数: <strong id="eb-display-calc-z">380.0 cm³</strong> | 惯性矩: <span id="eb-display-calc-iy">9120 cm⁴</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 卡片 4: 肘板自由边形式与边缘加强 -->
+                        <div class="card">
+                            <div class="card-header">
+                                <span class="card-title">【4. 肘板自由边形式与边缘加强 (Free-Edge & Stiffener)】</span>
+                                <button type="button" class="btn-help btn-open-schematic" data-schematic="end_bracket" title="查看 DNV 端部连接形式规范规定">?</button>
+                            </div>
+                            <div class="card-body">
+                                <div class="form-group" style="margin-bottom:8px;">
+                                    <label class="form-label" for="eb-connection_type">端部连接形式:</label>
+                                    <select id="eb-connection_type" name="connection_type" class="form-control">
+                                        <option value="c">(c) 对中连接 (Aligned connection)</option>
+                                        <option value="d">(d) 连续构件或设背肘板 (Continuous or backed)</option>
+                                    </select>
+                                </div>
+
+                                <!-- 端部连接示意图 -->
+                                <div class="conn-diagram-box">
+                                    <img id="eb-conn-img" class="conn-diagram-img" src="images/End_bracket_connection/c.png" alt="Connection (c)">
+                                    <div id="eb-conn-desc" class="conn-diagram-desc">
+                                        The stiffener web is aligned with the supporting member and its end is supported. Minimum bracket arm lbkt ≥ 1.8 hstf.
+                                    </div>
+                                </div>
+
+                                <div class="form-grid" style="margin-top:10px;">
+                                    <div class="form-group">
+                                        <label class="form-label" for="eb-bracket_edge">肘板自由边形式:</label>
+                                        <select id="eb-bracket_edge" name="bracket_edge" class="form-control">
+                                            <option value="Auto-select minimum arrangement">自动优选最小规范形式 (Auto-select)</option>
+                                            <option value="Unstiffened edge">平边/无加强边缘 (Unstiffened edge)</option>
+                                            <option value="Welded edge stiffener">焊接加强筋 (Welded edge stiffener)</option>
+                                            <option value="Flanged / bent edge">折边加强 (Flanged / bent edge)</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="eb-edge_stiffener_type">边缘加强截面类型:
+                                            <button type="button" class="btn-help" id="btn-eb-buckling-help" title="查看边缘加强与屈曲规范准则">?</button>
+                                        </label>
+                                        <select id="eb-edge_stiffener_type" name="edge_stiffener_type" class="form-control">
+                                            <option value="Flat bars">扁钢 (Flat bars)</option>
+                                            <option value="Bulb bars">球扁钢 (Bulb bars)</option>
+                                            <option value="Angle, L2, L3 bars">角钢 (Angle, L2, L3 bars)</option>
+                                            <option value="T-bars">T型钢 (T-bars)</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div class="form-group" style="margin-top:10px;">
+                                    <label class="form-label" for="eb-extension_factor">有效长/短臂比 q (≥1.0):</label>
+                                    <input type="number" id="eb-extension_factor" name="extension_factor" class="form-control" value="1.0" min="1.0" max="3.0" step="0.1">
+                                    <div class="helper-note" style="margin-top:4px;">
+                                        规范图 4(c)/(d) 定向肘板有效受力三角形：x = lbkt - hstf, y = q · x。当 q = 1 时两直角边相等。
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary btn-block" style="width:100%; height:42px; font-size:15px; font-weight:700; margin-bottom:14px;">
+                            ⚡ 执行端部肘板推荐设计 (End Bracket Design)
+                        </button>
+                    </form>
+
+                    <!-- 批量计算卡片 (强制置于左侧底部) -->
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">【📊 端部肘板 Excel 批量校核】</span>
+                            <button type="button" class="btn btn-sm btn-outline btn-download-sub-tmpl" data-submodule="end_bracket">📥 下载模板</button>
+                        </div>
+                        <div class="card-body">
+                            <div class="drop-zone" id="drop-zone-end-bracket" data-submodule="end_bracket">
+                                <div style="font-size: 24px; margin-bottom: 4px;">📥</div>
+                                <div style="font-weight: 600; color: #1e293b;">点击或拖拽 Excel 表格至此处批量计算端部肘板</div>
+                                <div style="font-size: 12px; color: #64748b; margin-top: 2px;">支持多构件尺寸快速批量推荐与推导</div>
+                            </div>
+                            <input type="file" id="file-input-end-bracket" style="display:none;" accept=".xlsx,.xls,.csv">
+
+                            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                                <div id="batch-status-end-bracket" style="font-weight: 600; font-size: 13px; display: none;"></div>
+                                <div class="batch-view-toggle" id="batch-toggle-end-bracket" style="display:none; gap:6px;">
+                                    <button type="button" class="btn btn-sm btn-primary btn-toggle-transposed" data-submodule="end_bracket">🔄 转置对比表 (推荐)</button>
+                                    <button type="button" class="btn btn-sm btn-outline btn-toggle-flat" data-submodule="end_bracket">📋 标准宽表</button>
+                                    <button type="button" class="btn btn-sm btn-success btn-export-batch-res" data-submodule="end_bracket">📑 导出结果 Excel</button>
+                                </div>
+                            </div>
+
+                            <div class="batch-table-wrapper" id="batch-table-wrapper-end-bracket" style="display: none;">
+                                <table class="batch-table" id="batch-table-end-bracket">
+                                    <thead id="batch-thead-end-bracket"></thead>
+                                    <tbody id="batch-tbody-end-bracket"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 右侧结果工作区 (规范计算报告与结论) -->
+                <div class="workspace-col-right">
+                    <div class="card">
+                        <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                            <span class="card-title">【端部肘板校核结论与规范报告】</span>
+                            <div style="display:flex; gap:8px; align-items:center;">
+                                <button type="button" class="btn btn-sm btn-primary" id="btn-open-rounded-design" style="font-weight:700;">
+                                    ⚙️ 实际圆整工程设计 (Rounded Design)...
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline btn-export-md" data-submodule="end_bracket">📄 导出 Markdown</button>
+                                <button type="button" class="btn btn-sm btn-outline btn-export-docx" data-submodule="end_bracket">📝 导出 Word</button>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <div id="result-summary-end-bracket" class="result-badge badge-info">
+                                💡 请在左侧设定参数后点击“⚡ 执行端部肘板推荐设计”或导入 Excel 批量分析
+                            </div>
+
+                            <div class="sub-tabs-bar">
+                                <button type="button" class="sub-tab-btn active" data-target="report-end-bracket">📝 规范计算书</button>
+                                <button type="button" class="sub-tab-btn" data-target="metrics-end-bracket">📊 关键指标表格</button>
+                            </div>
+
+                            <div id="report-end-bracket" class="sub-tab-content active">
+                                <div id="report-container-end-bracket" class="markdown-body" style="padding:14px; background:#fafafa; border:1px solid #e2e8f0; border-radius:6px; min-height:280px; overflow-x:auto;">
+                                    <div style="color:#64748b; font-style:italic;">计算完成后将在此处呈现完整的 DNV 规范计算书与推导过程...</div>
+                                </div>
+                            </div>
+                            <div id="metrics-end-bracket" class="sub-tab-content">
+                                <div id="metrics-container-end-bracket"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ================================================================= -->
+        <!-- Tab 2: 现有肘板合规校核 (Bracket Compliance Check) -->
+        <!-- ================================================================= -->
+        <div id="tab-bracket-check" class="tab-pane">
+            <div class="split-workspace">
+                <div class="workspace-col-left">
+                    <form id="form-bracket-check">
+                        <!-- 卡片 1: 设计基准输入 -->
+                        <div class="card">
+                            <div class="card-header" style="display:flex; justify-content:space-between; align-items:center;">
+                                <span class="card-title">【1. 设计基准输入 (Design Basis)】</span>
+                                <button type="button" class="btn btn-sm btn-outline" id="btn-load-basis-from-tab1" style="font-weight:600; color:#1d4ed8;">
+                                    ⚡ 从端部肘板模块载入基准
+                                </button>
+                            </div>
+                            <div class="card-body">
+                                <div class="form-group" style="margin-bottom: 8px;">
+                                    <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+                                        <input type="checkbox" id="bc-z_source" name="z_source_check" checked>
+                                        <span style="font-weight:600; color:#1e293b; font-size:13px;">直接输入所需剖面模数 Zreq</span>
+                                    </label>
+                                </div>
+
+                                <div id="bc-z-required-frame">
+                                    <div class="form-grid">
+                                        <div class="form-group">
+                                            <label class="form-label" for="bc-section_modulus">所需模数 Zreq (cm³):</label>
+                                            <input type="number" id="bc-section_modulus" name="section_modulus" class="form-control" value="380.0" step="1.0" required>
+                                        </div>
+                                        <div class="form-group">
+                                            <label class="form-label" for="bc-hstf">骨材高度 hstf (mm):</label>
+                                            <input type="number" id="bc-hstf" name="hstf" class="form-control" value="240.0" step="1.0" required>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div id="bc-z-actual-frame" style="display: none;">
+                                    <div class="form-group" style="margin-bottom:8px;">
+                                        <label class="form-label" for="bc-stiffener_type">骨材截面类型 =</label>
+                                        <select id="bc-stiffener_type" name="stiffener_type" class="form-control">
+                                            <option value="Bulb bars">球扁钢 (Bulb bars)</option>
+                                            <option value="Flat bars">扁钢 (Flat bars)</option>
+                                            <option value="Angle, L2, L3 bars">角钢 (Angle, L2, L3 bars)</option>
+                                            <option value="T-bars">T型钢 (T-bars)</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-grid">
+                                        <div class="form-group">
+                                            <label class="form-label" for="bc-b">带板宽 b (mm):</label>
+                                            <input type="number" id="bc-b" name="b" class="form-control" value="800.0" step="10.0">
+                                        </div>
+                                        <div class="form-group">
+                                            <label class="form-label" for="bc-tp">带板厚 tp (mm):</label>
+                                            <input type="number" id="bc-tp" name="tp" class="form-control" value="12.0" step="0.5">
+                                        </div>
+                                        <div class="form-group">
+                                            <label class="form-label" for="bc-hw">腹板高 hw (mm):</label>
+                                            <input type="number" id="bc-hw" name="hw" class="form-control" value="240.0" step="1.0">
+                                        </div>
+                                        <div class="form-group">
+                                            <label class="form-label" for="bc-tw">腹板厚 tw (mm):</label>
+                                            <input type="number" id="bc-tw" name="tw" class="form-control" value="10.0" step="0.5">
+                                        </div>
+                                        <div class="form-group" id="group-bc-bf">
+                                            <label class="form-label" for="bc-bf">面板宽 bf (mm):</label>
+                                            <input type="number" id="bc-bf" name="bf" class="form-control" value="100.0" step="1.0">
+                                        </div>
+                                        <div class="form-group" id="group-bc-tf">
+                                            <label class="form-label" for="bc-tf">面板厚 tf (mm):</label>
+                                            <input type="number" id="bc-tf" name="tf" class="form-control" value="10.0" step="0.5">
+                                        </div>
+                                    </div>
+                                    <div class="helper-note" id="bc-calc-z-badge">
+                                        ⚡ 计算剖面模数: <strong id="bc-display-calc-z">380.0 cm³</strong>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 卡片 2: 规范与环境条件 -->
+                        <div class="card">
+                            <div class="card-header">
+                                <span class="card-title">【2. 规范与结构环境 (Rules & Environment)】</span>
+                                <button type="button" class="btn-help btn-open-schematic" data-schematic="end_bracket" title="查看屈曲与材料规范规定">?</button>
+                            </div>
+                            <div class="card-body">
+                                <div class="form-grid">
+                                    <div class="form-group">
+                                        <label class="form-label" for="bc-L">规范船长 L (m):</label>
+                                        <input type="number" id="bc-L" name="L" class="form-control" value="200.0" step="1.0" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="bc-location">构件位置分类:</label>
+                                        <select id="bc-location" name="location" class="form-control">
+                                            <option value="Other structure">其他结构 (Other structure)</option>
+                                            <option value="Tank/cargo boundary, strength deck or shell">液舱/货舱边界、强力甲板或外板 (Tank/cargo boundary, strength deck or shell)</option>
+                                            <option value="Specified deckhouse/superstructure">指定上层建筑/甲板室 (Specified deckhouse/superstructure)</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="bc-connection_type">端部连接形式:</label>
+                                        <select id="bc-connection_type" name="connection_type" class="form-control">
+                                            <option value="c">形式 c: 无背肘板 (1.8 hstf)</option>
+                                            <option value="d">形式 d: 连续跨或设背肘板 (2.2 hstf)</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="bc-bracket_reh">材料屈服极限 ReH (N/mm²):</label>
+                                        <select id="bc-bracket_reh" name="bracket_reh" class="form-control">
+                                            <option value="235">235 (NV-NS, k=1.00)</option>
+                                            <option value="315">315 (NV-32, k=0.78)</option>
+                                            <option value="355">355 (NV-36, k=0.72)</option>
+                                            <option value="390">390 (NV-40, k=0.68)</option>
+                                            <option value="460">460 (NV-47, k=0.62)</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="form-group" style="margin-top: 8px;">
+                                    <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+                                        <input type="checkbox" id="bc-smaller_stiffener_to_primary" name="smaller_stiffener_to_primary">
+                                        <span style="font-weight:600; color:#1e293b; font-size:13px;">较小骨材连接至主支撑构件 (PSM) 或舱壁</span>
+                                    </label>
+                                </div>
+                                <div class="form-group" style="margin-top: 4px;">
+                                    <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+                                        <input type="checkbox" id="bc-apply_compression_buckling" name="apply_compression_buckling" checked>
+                                        <span style="font-weight:600; color:#1e293b; font-size:13px;">考虑受压屈曲校核</span>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 卡片 3: 现有肘板实际几何与边缘形式 -->
+                        <div class="card">
+                            <div class="card-header">
+                                <span class="card-title">【3. 现有肘板实设参数 (Existing Scantlings)】</span>
+                            </div>
+                            <div class="card-body">
+                                <div class="form-grid">
+                                    <div class="form-group">
+                                        <label class="form-label" for="bc-actual_arm">实设肘板臂长 lbkt (mm):</label>
+                                        <input type="number" id="bc-actual_arm" name="actual_arm" class="form-control" value="480.0" step="5.0" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="bc-actual_thickness">实设肘板毛厚 t_gross (mm):</label>
+                                        <input type="number" id="bc-actual_thickness" name="actual_thickness" class="form-control" value="11.0" step="0.5" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="bc-corrosion_margin">腐蚀裕量 tc (mm):</label>
+                                        <input type="number" id="bc-corrosion_margin" name="corrosion_margin" class="form-control" value="1.5" step="0.1" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="bc-vol_addition">附加储备裕量 (mm):</label>
+                                        <input type="number" id="bc-vol_addition" name="vol_addition" class="form-control" value="0.0" step="0.5">
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="bc-extension_factor">长短肢有效比 q (≥1.0):</label>
+                                        <input type="number" id="bc-extension_factor" name="extension_factor" class="form-control" value="1.0" min="1.0" max="3.0" step="0.1">
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="bc-bracket_edge">肘板自由边形式:</label>
+                                        <select id="bc-bracket_edge" name="bracket_edge" class="form-control">
+                                            <option value="Unstiffened edge">平边/无加强边缘 (Unstiffened edge)</option>
+                                            <option value="Flanged / bent edge">折边加强 (Flanged / bent edge)</option>
+                                            <option value="Welded edge stiffener">焊接加强筋 (Welded edge stiffener)</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary btn-block" style="width:100%; height:42px; font-size:15px; font-weight:700; margin-bottom:14px;">
+                            🔍 执行现有肘板合规校核 (Bracket Check)
+                        </button>
+                    </form>
+
+                    <!-- 批量校核卡片 -->
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">【📊 现有肘板 Excel 批量校核】</span>
+                            <button type="button" class="btn btn-sm btn-outline btn-download-sub-tmpl" data-submodule="bracket_check">📥 下载模板</button>
+                        </div>
+                        <div class="card-body">
+                            <div class="drop-zone" id="drop-zone-bracket-check" data-submodule="bracket_check">
+                                <div style="font-size: 24px; margin-bottom: 4px;">📥</div>
+                                <div style="font-weight: 600; color: #1e293b;">点击或拖拽 Excel 表格至此处批量校核肘板方案</div>
+                                <div style="font-size: 12px; color: #64748b; margin-top: 2px;">秒级完成数十组肘板方案合规判定</div>
+                            </div>
+                            <input type="file" id="file-input-bracket-check" style="display:none;" accept=".xlsx,.xls,.csv">
+
+                            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                                <div id="batch-status-bracket-check" style="font-weight: 600; font-size: 13px; display: none;"></div>
+                                <div class="batch-view-toggle" id="batch-toggle-bracket-check" style="display:none; gap:6px;">
+                                    <button type="button" class="btn btn-sm btn-primary btn-toggle-transposed" data-submodule="bracket_check">🔄 转置对比表 (推荐)</button>
+                                    <button type="button" class="btn btn-sm btn-outline btn-toggle-flat" data-submodule="bracket_check">📋 标准宽表</button>
+                                    <button type="button" class="btn btn-sm btn-success btn-export-batch-res" data-submodule="bracket_check">📑 导出结果 Excel</button>
+                                </div>
+                            </div>
+
+                            <div class="batch-table-wrapper" id="batch-table-wrapper-bracket-check" style="display: none;">
+                                <table class="batch-table" id="batch-table-bracket-check">
+                                    <thead id="batch-thead-bracket-check"></thead>
+                                    <tbody id="batch-tbody-bracket-check"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 右侧结果工作区 -->
+                <div class="workspace-col-right">
+                    <div class="card">
+                        <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                            <span class="card-title">【肘板方案合规校核结论与报告】</span>
+                            <div style="display:flex; gap:8px;">
+                                <button type="button" class="btn btn-sm btn-outline btn-export-md" data-submodule="bracket_check">📄 导出 Markdown</button>
+                                <button type="button" class="btn btn-sm btn-outline btn-export-docx" data-submodule="bracket_check">📝 导出 Word</button>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <div id="result-summary-bracket-check" class="result-badge badge-info">
+                                💡 请在左侧设定实际臂长与厚度后点击“🔍 执行现有肘板合规校核”
+                            </div>
+
+                            <div class="sub-tabs-bar">
+                                <button type="button" class="sub-tab-btn active" data-target="report-bracket-check">📝 规范计算书</button>
+                                <button type="button" class="sub-tab-btn" data-target="metrics-bracket-check">📊 关键指标表格</button>
+                            </div>
+
+                            <div id="report-bracket-check" class="sub-tab-content active">
+                                <div id="report-container-bracket-check" class="markdown-body" style="padding:14px; background:#fafafa; border:1px solid #e2e8f0; border-radius:6px; min-height:280px; overflow-x:auto;">
+                                    <div style="color:#64748b; font-style:italic;">校核完成后将在此处呈现完整的合规判定计算书...</div>
+                                </div>
+                            </div>
+                            <div id="metrics-bracket-check" class="sub-tab-content">
+                                <div id="metrics-container-bracket-check"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ================================================================= -->
+        <!-- Tab 3: 防倾肘板计算与选型 (Tripping Bracket Design) -->
+        <!-- ================================================================= -->
+        <div id="tab-tripping-bracket" class="tab-pane">
+            <div class="split-workspace">
+                <div class="workspace-col-left">
+                    <form id="form-tripping-bracket">
+                        <div class="card">
+                            <div class="card-header">
+                                <span class="card-title">【1. 主支撑构件位置与几何尺度】</span>
+                                <button type="button" class="btn-help btn-open-schematic" data-schematic="tripping_bracket" title="查看 DNV 防倾肘板构造与间距规范图解">?</button>
+                            </div>
+                            <div class="card-body">
+                                <div class="form-grid">
+                                    <div class="form-group">
+                                        <label class="form-label" for="tb-location">构件所在位置:</label>
+                                        <select id="tb-location" name="location" class="form-control">
+                                            <option value="Bottom">底部构件 (Bottom)</option>
+                                            <option value="Side">舷侧构件 (Side)</option>
+                                            <option value="Deck">甲板构件 (Deck)</option>
+                                            <option value="Double bottom">双层底构件 (Double bottom)</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="tb-flange_symmetry">翼板对称形式:</label>
+                                        <select id="tb-flange_symmetry" name="flange_symmetry" class="form-control">
+                                            <option value="Symmetric">对称翼板 (Symmetric)</option>
+                                            <option value="Asymmetric">不对称翼板 (Asymmetric)</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="tb-face_plate_width">翼板总宽度 bf (mm):</label>
+                                        <input type="number" id="tb-face_plate_width" name="face_plate_width" class="form-control" value="200.0" step="5.0" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="tb-bracket_height">构件腹板/肘板高度 h (mm):</label>
+                                        <input type="number" id="tb-bracket_height" name="bracket_height" class="form-control" value="600.0" step="10.0" required>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card">
+                            <div class="card-header">
+                                <span class="card-title">【2. 附连结构与翼板外伸】</span>
+                                <button type="button" class="btn-help btn-open-schematic" data-schematic="tripping_bracket" title="查看背肘板与翼板连接判据">?</button>
+                            </div>
+                            <div class="card-body">
+                                <div class="form-grid">
+                                    <div class="form-group">
+                                        <label class="form-label" for="tb-rule_length">规范船长 L (m):</label>
+                                        <input type="number" id="tb-rule_length" name="rule_length" class="form-control" value="150.0" step="1.0" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="tb-attached_plating_required_net_thickness">附连板要求净厚 (mm):</label>
+                                        <input type="number" id="tb-attached_plating_required_net_thickness" name="attached_plating_required_net_thickness" class="form-control" value="10.0" step="0.5" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="tb-total_corrosion_addition">腐蚀裕量 tc (mm):</label>
+                                        <input type="number" id="tb-total_corrosion_addition" name="total_corrosion_addition" class="form-control" value="1.5" step="0.1" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="tb-bracket_side_flange_outstand">肘板侧翼板外伸 (mm):</label>
+                                        <input type="number" id="tb-bracket_side_flange_outstand" name="bracket_side_flange_outstand" class="form-control" value="90.0" step="5.0" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="tb-opposite_side_flange_outstand">反侧翼板外伸 (mm):</label>
+                                        <input type="number" id="tb-opposite_side_flange_outstand" name="opposite_side_flange_outstand" class="form-control" value="90.0" step="5.0" required>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary btn-block" style="width:100%; height:40px; font-size:14px; margin-bottom:14px;">
+                            📐 计算防倾肘板间距与要求 (Tripping Bracket)
+                        </button>
+                    </form>
+
+                    <!-- 批量处理卡片 -->
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">【📊 防倾肘板 Excel 批量校核】</span>
+                            <button type="button" class="btn btn-sm btn-outline btn-download-sub-tmpl" data-submodule="tripping_bracket">📥 下载模板</button>
+                        </div>
+                        <div class="card-body">
+                            <div class="drop-zone" id="drop-zone-tripping-bracket" data-submodule="tripping_bracket">
+                                <div style="font-size: 24px; margin-bottom: 4px;">📥</div>
+                                <div style="font-weight: 600; color: #1e293b;">点击或拖拽 Excel 表格至此处批量计算防倾肘板</div>
+                                <div style="font-size: 12px; color: #64748b; margin-top: 2px;">快速校核整船主支撑构件防倾肘板配置</div>
+                            </div>
+                            <input type="file" id="file-input-tripping-bracket" style="display:none;" accept=".xlsx,.xls,.csv">
+
+                            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                                <div id="batch-status-tripping-bracket" style="font-weight: 600; font-size: 13px; display: none;"></div>
+                                <div class="batch-view-toggle" id="batch-toggle-tripping-bracket" style="display:none; gap:6px;">
+                                    <button type="button" class="btn btn-sm btn-primary btn-toggle-transposed" data-submodule="tripping_bracket">🔄 转置对比表 (推荐)</button>
+                                    <button type="button" class="btn btn-sm btn-outline btn-toggle-flat" data-submodule="tripping_bracket">📋 标准宽表</button>
+                                    <button type="button" class="btn btn-sm btn-success btn-export-batch-res" data-submodule="tripping_bracket">📑 导出结果 Excel</button>
+                                </div>
+                            </div>
+
+                            <div class="batch-table-wrapper" id="batch-table-wrapper-tripping-bracket" style="display: none;">
+                                <table class="batch-table" id="batch-table-tripping-bracket">
+                                    <thead id="batch-thead-tripping-bracket"></thead>
+                                    <tbody id="batch-tbody-tripping-bracket"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 右侧结果工作区 -->
+                <div class="workspace-col-right">
+                    <div class="card">
+                        <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                            <span class="card-title">【防倾肘板选型指标与计算报告】</span>
+                            <div style="display:flex; gap:8px;">
+                                <button type="button" class="btn btn-sm btn-outline btn-export-md" data-submodule="tripping_bracket">📄 导出 Markdown</button>
+                                <button type="button" class="btn btn-sm btn-outline btn-export-docx" data-submodule="tripping_bracket">📝 导出 Word</button>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <div id="result-summary-tripping-bracket" class="result-badge badge-info">
+                                💡 请在左侧设定构件参数后点击“📐 计算防倾肘板间距与要求”
+                            </div>
+
+                            <div class="sub-tabs-bar">
+                                <button type="button" class="sub-tab-btn active" data-target="report-tripping-bracket">📝 规范计算书</button>
+                                <button type="button" class="sub-tab-btn" data-target="metrics-tripping-bracket">📊 关键指标表格</button>
+                            </div>
+
+                            <div id="report-tripping-bracket" class="sub-tab-content active">
+                                <div id="report-container-tripping-bracket" class="markdown-body" style="padding:14px; background:#fafafa; border:1px solid #e2e8f0; border-radius:6px; min-height:280px; overflow-x:auto;">
+                                    <div style="color:#64748b; font-style:italic;">计算完成后将在此处呈现防倾肘板规范计算书...</div>
+                                </div>
+                            </div>
+                            <div id="metrics-tripping-bracket" class="sub-tab-content">
+                                <div id="metrics-container-tripping-bracket"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ================================================================= -->
+        <!-- Tab 4: 骨材与带板组合截面力学特性 (Section Properties) -->
+        <!-- ================================================================= -->
+        <div id="tab-section-properties" class="tab-pane">
+            <div class="split-workspace">
+                <div class="workspace-col-left">
+                    <form id="form-section-properties">
+                        <div class="card">
+                            <div class="card-header">
+                                <span class="card-title">【1. 型材截面形式与几何尺寸】</span>
+                                <button type="button" class="btn-help btn-open-schematic" data-schematic="section_properties" title="查看 DNV 截面形式与球扁钢等效角钢映射">?</button>
+                            </div>
+                            <div class="card-body">
+                                <div class="form-group" style="margin-bottom:12px;">
+                                    <label class="form-label" for="sp-ptype">型材截面形式:</label>
+                                    <select id="sp-ptype" name="ptype" class="form-control">
+                                        <option value="HP Bulb">球扁钢 (HP Bulb)</option>
+                                        <option value="T-bar">T 型钢 (T-bar)</option>
+                                        <option value="Angle">角钢 (Angle)</option>
+                                        <option value="Flat Bar">扁钢 (Flat Bar)</option>
+                                    </select>
+                                </div>
+                                <div class="form-grid">
+                                    <div class="form-group">
+                                        <label class="form-label" for="sp-hw">腹板高度 hw (mm):</label>
+                                        <input type="number" id="sp-hw" name="hw" class="form-control" value="240.0" step="1.0" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="sp-tw">腹板厚度 tw (mm):</label>
+                                        <input type="number" id="sp-tw" name="tw" class="form-control" value="10.0" step="0.5" required>
+                                    </div>
+                                </div>
+                                <div class="form-grid" id="row-sp-flange" style="margin-top:10px; display:none;">
+                                    <div class="form-group">
+                                        <label class="form-label" for="sp-bf">翼板宽度 bf (mm):</label>
+                                        <input type="number" id="sp-bf" name="bf" class="form-control" value="100.0" step="1.0">
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="sp-tf">翼板厚度 tf (mm):</label>
+                                        <input type="number" id="sp-tf" name="tf" class="form-control" value="10.0" step="0.5">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card">
+                            <div class="card-header">
+                                <span class="card-title">【2. 附连带板参数】</span>
+                                <button type="button" class="btn-help btn-open-schematic" data-schematic="section_properties" title="查看有效带板与中性轴计算原理">?</button>
+                            </div>
+                            <div class="card-body">
+                                <div class="form-grid">
+                                    <div class="form-group">
+                                        <label class="form-label" for="sp-b_attached">附连带板宽度 b (mm):</label>
+                                        <input type="number" id="sp-b_attached" name="b_attached" class="form-control" value="800.0" step="10.0" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="sp-t_deck">附连带板厚度 t_deck (mm):</label>
+                                        <input type="number" id="sp-t_deck" name="t_deck" class="form-control" value="12.0" step="0.5" required>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary btn-block" style="width:100%; height:40px; font-size:14px; margin-bottom:14px;">
+                            ⚡ 计算组合截面模数与惯性矩 (Section Properties)
+                        </button>
+                    </form>
+
+                    <!-- 批量处理卡片 -->
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">【📊 截面力学 Excel 批量处理】</span>
+                            <button type="button" class="btn btn-sm btn-outline btn-download-sub-tmpl" data-submodule="section_properties">📥 下载模板</button>
+                        </div>
+                        <div class="card-body">
+                            <div class="drop-zone" id="drop-zone-section-properties" data-submodule="section_properties">
+                                <div style="font-size: 24px; margin-bottom: 4px;">📥</div>
+                                <div style="font-weight: 600; color: #1e293b;">点击或拖拽 Excel 表格至此处批量计算截面力学</div>
+                                <div style="font-size: 12px; color: #64748b; margin-top: 2px;">批量求解 Wy, Iy, z_NA 及等效剖面几何</div>
+                            </div>
+                            <input type="file" id="file-input-section-properties" style="display:none;" accept=".xlsx,.xls,.csv">
+
+                            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                                <div id="batch-status-section-properties" style="font-weight: 600; font-size: 13px; display: none;"></div>
+                                <div class="batch-view-toggle" id="batch-toggle-section-properties" style="display:none; gap:6px;">
+                                    <button type="button" class="btn btn-sm btn-primary btn-toggle-transposed" data-submodule="section_properties">🔄 转置对比表 (推荐)</button>
+                                    <button type="button" class="btn btn-sm btn-outline btn-toggle-flat" data-submodule="section_properties">📋 标准宽表</button>
+                                    <button type="button" class="btn btn-sm btn-success btn-export-batch-res" data-submodule="section_properties">📑 导出结果 Excel</button>
+                                </div>
+                            </div>
+
+                            <div class="batch-table-wrapper" id="batch-table-wrapper-section-properties" style="display: none;">
+                                <table class="batch-table" id="batch-table-section-properties">
+                                    <thead id="batch-thead-section-properties"></thead>
+                                    <tbody id="batch-tbody-section-properties"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 右侧结果工作区 -->
+                <div class="workspace-col-right">
+                    <div class="card">
+                        <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                            <span class="card-title">【截面几何与力学特性报告】</span>
+                            <div style="display:flex; gap:8px;">
+                                <button type="button" class="btn btn-sm btn-outline btn-export-md" data-submodule="section_properties">📄 导出 Markdown</button>
+                                <button type="button" class="btn btn-sm btn-outline btn-export-docx" data-submodule="section_properties">📝 导出 Word</button>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <div id="result-summary-section-properties" class="result-badge badge-info">
+                                💡 请在左侧设定型材与带板尺寸后点击“⚡ 计算组合截面模数与惯性矩”
+                            </div>
+
+                            <div class="sub-tabs-bar">
+                                <button type="button" class="sub-tab-btn active" data-target="report-section-properties">📝 规范计算书</button>
+                                <button type="button" class="sub-tab-btn" data-target="metrics-section-properties">📊 关键指标表格</button>
+                            </div>
+
+                            <div id="report-section-properties" class="sub-tab-content active">
+                                <div id="report-container-section-properties" class="markdown-body" style="padding:14px; background:#fafafa; border:1px solid #e2e8f0; border-radius:6px; min-height:280px; overflow-x:auto;">
+                                    <div style="color:#64748b; font-style:italic;">计算完成后将在此处呈现完整的截面积分与推导过程...</div>
+                                </div>
+                            </div>
+                            <div id="metrics-section-properties" class="sub-tab-content">
+                                <div id="metrics-container-section-properties"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 规范图解帮助弹窗 Modal -->
+    <div class="modal-overlay" id="schematic-modal">
+        <div class="modal-content">
+            <button type="button" class="modal-close" id="btn-close-schematic">&times;</button>
+            <div id="schematic-content"></div>
+        </div>
+    </div>
+
+    <!-- 1. DNV 毛厚度与净厚度定义说明弹窗 Modal -->
+    <div class="modal-overlay" id="modal-dnv-thickness-def">
+        <div class="modal-content" style="max-width: 820px;">
+            <button type="button" class="modal-close" id="btn-close-thickness-def">&times;</button>
+            <div style="padding: 6px 12px;">
+                <h3 style="color:#1e3a8a; margin-bottom:12px; font-size:17px; font-weight:700;">
+                    📐 DNV 毛厚度与净厚度规范定义 (DNV Gross & Net Scantling Definitions)
+                </h3>
+                <p style="color:#64748b; font-size:12.5px; margin-bottom:16px;">
+                    依据 DNV-RU-SHIP Pt.3 Ch.3 Sec.2 [1.2.1] & Pt.3 Ch.3 Sec.6
+                </p>
+
+                <div class="latex-block" style="font-size:16px; text-align:center; padding:14px; margin-bottom:12px;">
+                    $$t_{\mathrm{gr,raw}} = \min\left(t_{\mathrm{net}} + t_c,\; 1.25 t_{\mathrm{net}}\right)$$
+                    <div style="font-size:12px; color:#475569; margin-top:4px;">
+                        <strong>DNV 规范毛厚度</strong>：上式结果向上修约至 <strong>0.5 mm</strong>，作为建造最低图纸要求毛厚度 $t_{gr}$。
+                    </div>
+                </div>
+
+                <div class="latex-block" style="font-size:16px; text-align:center; padding:14px; margin-bottom:12px;">
+                    $$t_{\mathrm{gr,off}} = t_{\mathrm{as-built}} - t_{\mathrm{vol,add}}$$
+                    <div style="font-size:12px; color:#475569; margin-top:4px;">
+                        <strong>实供毛厚度</strong>：扣除船东/设计院自选附加设计储备裕量 $t_{vol,add}$ 后的构件有效毛厚度。
+                    </div>
+                </div>
+
+                <div class="latex-block" style="font-size:16px; text-align:center; padding:14px; margin-bottom:14px;">
+                    $$t_{\mathrm{off}} = t_{\mathrm{gr,off}} - t_c = t_{\mathrm{as-built}} - t_{\mathrm{vol,add}} - t_c$$
+                    <div style="font-size:12px; color:#475569; margin-top:4px;">
+                        <strong>实供净厚度</strong>：由实船完工厚度扣减自选裕量及规范腐蚀增量所得，表征构件抵抗载荷与屈曲之真实结构厚度。
+                    </div>
+                </div>
+
+                <div class="helper-note" style="line-height:1.6; font-size:12.5px;">
+                    <strong>工程入级核验原则</strong>：<br>
+                    1. 规范要求：$t_{gr}$ 为规则最低毛厚度，$t_{net}$ 为保证强度与屈曲稳定之最低净厚度。<br>
+                    2. 实船判定：必须保证 $t_{\mathrm{off}} \ge t_{\mathrm{net}}$ 且 $t_{\mathrm{gr,off}} \ge t_{\mathrm{gr}}$ 方可满足入级合规。<br>
+                    3. 附加储备裕量 $t_{vol,add}$ 仅作为设计建造冗余，不参与规范入级校核折减。
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. 实际圆整工程设计 (Rounded Design) 模态弹窗 -->
+    <div class="modal-overlay" id="modal-rounded-design">
+        <div class="modal-content" style="max-width: 900px;">
+            <button type="button" class="modal-close" id="btn-close-rounded-design">&times;</button>
+            <div style="padding: 6px 12px;">
+                <h3 style="color:#1e3a8a; margin-bottom:6px; font-size:17px; font-weight:700;">
+                    ⚙️ 端部肘板工程圆整初步设计 (Rounded Preliminary Adopted Dimensions)
+                </h3>
+                <p style="color:#64748b; font-size:12.5px; margin-bottom:14px;">
+                    理论最小尺寸保持不变。物理加工尺寸向上圆整并进行全流程 30 步迭代重新校核，仅当各项安全及应力准则全部合格时才予以采纳。
+                </p>
+
+                <div style="display:grid; grid-template-columns: 1fr 1.3fr; gap:16px; align-items:start;">
+                    <!-- 步长设置卡片 -->
+                    <div class="sub-card">
+                        <div class="sub-card-title">【向上圆整步长设置 (Increments)】</div>
+                        <div class="form-grid" style="grid-template-columns: 1fr 1fr;">
+                            <div class="form-group">
+                                <label class="form-label" for="rd-inc-arm">肘板臂长步长 (mm):</label>
+                                <input type="number" id="rd-inc-arm" class="form-control" value="5.0" step="1.0" min="1.0">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label" for="rd-inc-thick">肘板板厚步长 (mm):</label>
+                                <input type="number" id="rd-inc-thick" class="form-control" value="0.5" step="0.1" min="0.1">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label" for="rd-inc-edge-h">加强筋高步长 (mm):</label>
+                                <input type="number" id="rd-inc-edge-h" class="form-control" value="5.0" step="1.0" min="1.0">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label" for="rd-inc-edge-t">加强筋厚步长 (mm):</label>
+                                <input type="number" id="rd-inc-edge-t" class="form-control" value="0.5" step="0.1" min="0.1">
+                            </div>
+                        </div>
+                        <div class="helper-note" style="margin-top:8px;">
+                            选用的物理加工尺寸均严格向上圆整。截面几何特性与材料系数保持内部高精度循环计算。
+                        </div>
+                        <button type="button" class="btn btn-primary btn-block" id="btn-recalc-rounded" style="width:100%; margin-top:12px; height:36px; font-weight:700;">
+                            🔄 重新执行工程圆整与全校核
+                        </button>
+                    </div>
+
+                    <!-- 圆整结果卡片 -->
+                    <div class="sub-card">
+                        <div class="sub-card-title">
+                            <span>【圆整后采用结果 (Adopted Scantlings)】</span>
+                            <span id="rd-overall-badge" class="tag-pass">PASS</span>
+                        </div>
+                        <div class="form-grid" style="grid-template-columns: 1fr 1fr;">
+                            <div class="form-group">
+                                <label class="form-label">采用连接臂长 lbkt (mm):</label>
+                                <input type="text" id="rd-res-lbkt" class="form-control" readonly style="font-weight:700; color:#1d4ed8; background:#f8fafc;">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">采用毛厚度 tb,gr (mm):</label>
+                                <input type="text" id="rd-res-tb-gr" class="form-control" readonly style="font-weight:700; color:#1d4ed8; background:#f8fafc;">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">采用有效短肢 x (mm):</label>
+                                <input type="text" id="rd-res-arm-x" class="form-control" readonly style="background:#f8fafc;">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">采用有效长肢 y (mm):</label>
+                                <input type="text" id="rd-res-ext-y" class="form-control" readonly style="background:#f8fafc;">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">自由边跨距 lb (mm):</label>
+                                <input type="text" id="rd-res-lb" class="form-control" readonly style="background:#f8fafc;">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">截面有效深度 db (mm):</label>
+                                <input type="text" id="rd-res-db" class="form-control" readonly style="background:#f8fafc;">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">采用设计净厚 tb,net (mm):</label>
+                                <input type="text" id="rd-res-tb-net" class="form-control" readonly style="background:#f8fafc;">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">边缘加强截面:</label>
+                                <input type="text" id="rd-res-edge" class="form-control" readonly style="background:#f8fafc;">
+                            </div>
+                        </div>
+                        <div id="rd-summary-note" class="helper-note" style="margin-top:8px;">
+                            迭代收敛状态：计算中...
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. 屈曲与折边帮助弹窗 Modal -->
+    <div class="modal-overlay" id="modal-buckling-help">
+        <div class="modal-content" style="max-width: 760px;">
+            <button type="button" class="modal-close" id="btn-close-buckling-help">&times;</button>
+            <div style="padding: 6px 12px;">
+                <h3 style="color:#1e3a8a; margin-bottom:10px; font-size:17px; font-weight:700;">
+                    🛡️ 端部肘板自由边屈曲与边缘加强规范规定
+                </h3>
+                <p style="color:#64748b; font-size:12.5px; margin-bottom:14px;">
+                    依据 DNV-RU-SHIP Pt.3 Ch.3 Sec.6 [4.3.2] & Pt.3 Ch.8 Sec.2
+                </p>
+
+                <div class="sub-card">
+                    <h4 style="color:#0f172a; margin-bottom:8px; font-size:13.5px;">1. 未加强自由边厚跨比要求</h4>
+                    <p style="font-size:13px; line-height:1.6; color:#334155;">
+                        为防止肘板在端部受力传递过程中发生面外屈曲失稳，未设置加强筋或折边的平直自由边长度必须满足：
+                    </p>
+                    <div class="latex-block" style="text-align:center;">
+                        $$l_b \le 75\, t_b \quad \text{且} \quad l_b \le 45 \left(1 + \frac{t_{net}}{1000}\right) \sqrt{\frac{235}{R_{eH}}} \times 10$$
+                    </div>
+                    <p style="font-size:12.5px; color:#475569; margin-top:6px;">
+                        若自由边跨距超限，必须沿自由边设置<strong>折边 (Flange)</strong> 或 <strong>焊接加强筋 (Welded Edge Stiffener)</strong>。
+                    </p>
+                </div>
+
+                <div class="sub-card">
+                    <h4 style="color:#0f172a; margin-bottom:8px; font-size:13.5px;">2. 边缘折边/加强筋尺寸要求</h4>
+                    <ul style="padding-left:18px; font-size:13px; line-height:1.65; color:#334155;">
+                        <li><strong>最小净腹板高度</strong>: $h_{w,net} \ge 75 \times 10^{-3} l_b \sqrt{\frac{R_{eH}}{235}}$ (且 $h_{w,net} \ge 50\text{ mm}$)。</li>
+                        <li><strong>最小净腹板厚度</strong>: $t_{w,net} \ge \frac{h_{w,net}}{75}$ (且 $t_{w,net} \ge 5.0\text{ mm}$)。</li>
+                        <li><strong>毛尺寸增量</strong>: 腐蚀增量 $t_c$ 仅加在厚度上；腹板高度不增加。</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 脚本引入 -->
+    <script src="js/api.js?v=20261118_v1"></script>
+    <script src="js/app.js?v=20261118_v1"></script>
+</body>
+
+</html>

@@ -1,0 +1,1123 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>规范最小构件厚度与屈曲校核系统 (Min Thickness)</title>
+    <!-- 离线 KaTeX 数学排版引擎 CSS -->
+    <link rel="stylesheet" href="css/katex.min.css">
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        /* 针对总览对照表与微调的专属样式 */
+        .overview-table-wrapper {
+            max-height: 280px;
+            overflow-y: auto;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            margin-top: 8px;
+        }
+
+        .overview-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px;
+        }
+
+        .overview-table th {
+            background: #f1f5f9;
+            color: #334155;
+            padding: 6px 10px;
+            font-weight: 700;
+            position: sticky;
+            top: 0;
+            z-index: 5;
+            border-bottom: 2px solid var(--border);
+            white-space: nowrap;
+        }
+
+        .overview-table td {
+            padding: 6px 10px;
+            border-bottom: 1px solid var(--border);
+            color: #1e293b;
+        }
+
+        .overview-table tr:hover {
+            background-color: #f8fafc;
+        }
+
+        .btn-use-row {
+            padding: 2px 6px;
+            font-size: 11px;
+            border-radius: 4px;
+            background: #eff6ff;
+            color: #1d4ed8;
+            border: 1px solid #bfdbfe;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .btn-use-row:hover {
+            background: #2563eb;
+            color: #ffffff;
+        }
+
+        .badge-subtle {
+            display: inline-block;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 600;
+            background: #e0f2fe;
+            color: #0369a1;
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- 顶部应用栏 -->
+    <header class="top-header">
+        <div class="brand-box">
+            <span class="brand-icon">📏</span>
+            <div>
+                <div class="brand-title">DNV 最小构件厚度与屈曲校核系统</div>
+                <div class="brand-subtitle">规范依据: DNV-RU-SHIP Pt.3 Ch.6 & Pt.3 Ch.8 Sec.2 </div>
+            </div>
+        </div>
+        <div class="header-actions">
+            <button id="btn-calc" class="btn btn-success" title="对当前子模块参数执行实时规范校核计算">
+                ⚡ 立即校核计算
+            </button>
+            <button id="btn-download-tpl" class="btn btn-outline" title="下载当前子模块标准 Excel 填报模板">
+                📥 下载 Excel 模板
+            </button>
+            <button id="btn-upload-file" class="btn btn-outline" title="上传填好的 Excel 或 CSV 文件批量计算">
+                📂 导入 Excel 批量计算
+            </button>
+            <input type="file" id="batch-file-input" accept=".xlsx,.xls,.csv" style="display:none;">
+            <button id="btn-export-excel" class="btn btn-outline" title="导出当前批量计算结果为 Excel 计算报告" disabled>
+                📊 导出计算结果
+            </button>
+            <button id="btn-reset" class="btn btn-outline" title="恢复为系统内置标准推荐默认值">
+                🔄 恢复默认
+            </button>
+            <div id="service-status-pill" style="font-size: 12px; color: #16a34a; font-weight: 600; margin-left: 8px;">
+                ● 服务运行中 (Port 8015)
+            </div>
+        </div>
+    </header>
+
+    <main class="app-container">
+
+        <!-- 母型船主尺度全局参数同步条 -->
+        <div class="global-sync-bar">
+            <div class="sync-inputs">
+                <span style="font-weight:700; color:#1e293b; margin-right:4px;">⚓ 母型船主尺度:</span>
+                <div class="sync-item"><label>L (m):</label><input type="number" id="global-L" value="200.0" step="1"
+                        style="width:70px;"></div>
+                <div class="sync-item"><label>B (m):</label><input type="number" id="global-B" value="32.2" step="0.1"
+                        style="width:65px;"></div>
+                <div class="sync-item"><label>D (m):</label><input type="number" id="global-D" value="18.0" step="0.1"
+                        style="width:65px;"></div>
+                <div class="sync-item"><label>T_sc (m):</label><input type="number" id="global-T" value="11.5"
+                        step="0.1" style="width:65px;"></div>
+                <div class="sync-item"><label>Cb:</label><input type="number" id="global-Cb" value="0.80" step="0.01"
+                        style="width:60px;"></div>
+                <div class="sync-item">
+                    <label>ReH (N/mm²):</label>
+                    <select id="global-ReH" style="width:170px;">
+                        <option value="235">NV-NS (235, k=1.00)</option>
+                        <option value="315">NV-32 (315, k=0.78)</option>
+                        <option value="355" selected>NV-36 (355, k=0.72)</option>
+                        <option value="390">NV-40 (390, k=0.68)</option>
+                    </select>
+                </div>
+                <div class="sync-item"><label>tc (mm):</label><input type="number" id="global-tc" value="1.5" step="0.5"
+                        style="width:55px;"></div>
+            </div>
+            <div>
+                <button id="btn-sync-global" class="btn btn-sm btn-outline"
+                    style="font-weight:600; padding: 5px 12px; color: #1d4ed8; border-color: #93c5fd; background: #eff6ff;"
+                    style="font-weight:600; padding: 5px 12px;" title="将母型船主尺度一键同步至各个子模块">
+                    ⚡ 一键同步至各子模块
+                </button>
+            </div>
+        </div>
+
+        <!-- 主工作区 -->
+
+
+        <!-- 5 个核心子功能切换选项卡 -->
+        <div class="nav-tabs">
+            <button class="nav-tab-item active" data-tab="plating">
+                🌊 外板及舱壁板最小净厚度
+            </button>
+            <button class="nav-tab-item" data-tab="psm">
+                🏗️ PSM尺寸与屈曲校核
+            </button>
+            <button class="nav-tab-item" data-tab="stiffener">
+                📐 骨材及防倾肘板最小厚度与屈曲
+            </button>
+            <button class="nav-tab-item" data-tab="psm_web">
+                ⚡PSM腹板加强筋刚度与优选
+            </button>
+            <button class="nav-tab-item" data-tab="section">
+                📊 组合剖面力学特性与截面模数
+            </button>
+        </div>
+
+        <!-- ================================================================= -->
+        <!-- Tab 1: 外壳及舱壁板格最小净厚度 (Plating) -->
+        <!-- ================================================================= -->
+        <div id="tab-plating" class="tab-pane active">
+            <!-- 顶部全宽卡片：全船规范厚度对照总览表 (置顶全宽呈现) -->
+            <div class="card" style="margin-bottom: 16px;">
+                <div class="card-header" style="cursor: pointer;" id="header-plating-overview">
+                    <span class="card-title">📋 DNV 全船 17 项板格规范厚度对照总览表</span>
+                    <span id="plating-overview-toggle" style="font-size: 12px; color: var(--primary);">[收起
+                        ▲]</span>
+                </div>
+                <div class="card-body" id="body-plating-overview">
+                    <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 6px;">
+                        计算公式: <span style="font-weight: 600; color: #1e40af;">t_net = a + b · min(L, 300) ·
+                            √k</span> | 点击右侧“填入校核”可快速调入下方进行单项校核与生成报告。
+                    </div>
+                    <div class="overview-table-wrapper">
+                        <table class="overview-table">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>大类</th>
+                                    <th>具体结构位置 (Location)</th>
+                                    <th>系数 a</th>
+                                    <th>系数 b</th>
+                                    <th>要求净厚 t (mm)</th>
+                                    <th>推荐毛厚 t_gr (mm)</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbody-plating-overview">
+                                <!-- 动态脚本填入 -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="split-workspace">
+                <!-- 左侧工作区 -->
+                <div class="workspace-col-left">
+                    <!-- 卡片 1: 构件与位置选择 -->
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">【1. 构件类别与区域位置选择 (DNV Pt.3 Ch.6 Sec.3 Table 1)】</span>
+                            <span class="info-tooltip" title="依据 DNV 规范选取全船 17 项完整构件结构位置，自动匹配常数 a 与尺度系数 b">?</span>
+                        </div>
+                        <div class="card-body">
+                            <div class="form-grid">
+                                <div class="form-group col-span-2">
+                                    <label class="form-label" for="pl-location">全船结构位置 (完整 17 项分类):</label>
+                                    <select id="pl-location" class="form-control">
+                                        <optgroup label="外壳板 (Shell Plating)">
+                                            <option value="Keel" selected>平板龙骨 (Keel) [a=5.0, b=0.05]</option>
+                                            <option value="Bottom, bilge and sea chest boundaries">船底、舭部及海底门边界外板
+                                                (Bottom, bilge & sea chest) [a=4.5, b=0.035]</option>
+                                            <option
+                                                value="Side shell and superstructure side: From upper end of bilge plating to T_SC + 4.6 m">
+                                                舷侧外板及上建壁: 舭部上缘至 T_SC + 4.6m [a=4.0, b=0.035]</option>
+                                            <option
+                                                value="Side shell and superstructure side: From T_SC + 4.6 m to T_SC + 6.9 m">
+                                                舷侧外板及上建壁: T_SC + 4.6m 至 T_SC + 6.9m [a=4.0, b=0.025]</option>
+                                            <option
+                                                value="Side shell and superstructure side: From T_SC + 6.9 m to T_SC + 9.2 m">
+                                                舷侧外板及上建壁: T_SC + 6.9m 至 T_SC + 9.2m [a=4.0, b=0.015]</option>
+                                            <option value="Side shell and superstructure side: Elsewhere">舷侧外板及上建壁: 其余部位
+                                                (Elsewhere) [a=4.0, b=0.010]</option>
+                                        </optgroup>
+                                        <optgroup label="甲板板 (Deck Plating)">
+                                            <option value="Weather deck and strength deck">露天强力甲板及干舷露天甲板 (Weather &
+                                                strength deck) [a=4.5, b=0.020]</option>
+                                            <option
+                                                value="Boundary for cargo tanks, water ballast tanks and hold intended for cargo in bulk">
+                                                货舱、压载水舱及散货舱边界甲板 [a=4.5, b=0.015]</option>
+                                            <option value="Other decks">平台甲板与其他甲板 (Other decks) [a=4.5, b=0.010]
+                                            </option>
+                                        </optgroup>
+                                        <optgroup label="内底板 (Inner Bottom)">
+                                            <option
+                                                value="Cargo spaces loaded through cargo hatches except container holds">
+                                                货舱口装卸区内底板 (除集装箱舱) [a=5.5, b=0.025]</option>
+                                            <option value="Other spaces">其余区域内底板 (Other spaces) [a=4.5, b=0.020]
+                                            </option>
+                                        </optgroup>
+                                        <optgroup label="舱壁板 (Bulkheads)">
+                                            <option
+                                                value="Bulkheads for cargo tanks, water ballast tanks and hold intended for cargo in bulk">
+                                                液体货舱、压载水舱及散装货舱舱壁 [a=4.5, b=0.015]</option>
+                                            <option value="Peak bulkheads">首尾尖舱防撞舱壁 (Peak bulkheads) [a=4.5, b=0.015]
+                                            </option>
+                                            <option value="Watertight bulkheads and other tanks bulkheads">水密舱壁与其他液舱舱壁
+                                                [a=4.5, b=0.010]</option>
+                                            <option value="Non-tight bulkheads in tanks">液舱内非水密舱壁 (Non-tight in tanks)
+                                                [a=5.0, b=0.005]</option>
+                                            <option value="Other non-tight bulkheads">其余非水密舱壁 (Other non-tight) [a=5.0,
+                                                b=0.000]</option>
+                                            <option value="Walls in accommodation">居住区舱室壁板 (Walls in accommodation)
+                                                [a=4.5, b=0.000]</option>
+                                        </optgroup>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="pl-L">规范船长 L (m):</label>
+                                    <input type="number" id="pl-L" class="form-control" value="200.0" step="1.0">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="pl-ReH">材料屈服极限 ReH (N/mm²):</label>
+                                    <select id="pl-ReH" class="form-control">
+                                        <option value="235" selected>NV-NS (235 N/mm², k=1.00)</option>
+                                        <option value="315">NV-32 (315 N/mm², k=0.78)</option>
+                                        <option value="355">NV-36 (355 N/mm², k=0.72)</option>
+                                        <option value="390">NV-40 (390 N/mm², k=0.68)</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="pl-tc">腐蚀裕量 tc (mm):</label>
+                                    <input type="number" id="pl-tc" class="form-control" value="1.5" step="0.5">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="pl-t_act">实际提供净厚度 t_act (mm):</label>
+                                    <input type="number" id="pl-t_act" class="form-control" value="16.0" step="0.5">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 卡片 2: DNV 全船 17 项外板与舱壁最小净厚度规范对照总览表 -->
+
+
+                    <!-- 卡片 3: 板格 Excel 批量拖拽校核 -->
+                    <div class="card">
+                        <div class="card-header"><span class="card-title">【📊 外板及舱壁板格 Excel 批量校核】</span></div>
+                        <div class="card-body">
+                            <div class="drop-zone" id="drop-zone-plating">
+                                <div style="font-size: 26px; margin-bottom: 6px;">📥</div>
+                                <div style="font-weight: 600; color: #1e293b;">点击或拖拽板格表格至此处批量校核最小净厚度</div>
+                                <div style="font-size: 12px; color: #64748b; margin-top: 4px;">支持 .xlsx / .xls / .csv 格式
+                                </div>
+                            </div>
+                            <div id="batch-status-plating"
+                                style="margin-bottom: 8px; font-weight: 600; font-size: 13px; display: none;"></div>
+                            <div class="batch-table-wrapper" id="batch-table-wrapper-plating" style="display: none;">
+                                <table class="batch-table" id="batch-table-plating">
+                                    <thead id="batch-thead-plating"></thead>
+                                    <tbody id="batch-tbody-plating"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 右侧工作区: 纯净单卡片【计算结论与规范报告】 -->
+                <div class="workspace-col-right">
+                    <div class="card" style="position: sticky; top: 120px;">
+                        <div class="card-header"
+                            style="display: flex; justify-content: space-between; align-items: center;">
+                            <div style="display: flex; align-items: center; gap: 8px;">
+                                <span class="card-title">【外板及舱壁板校核结论与计算书】</span>
+                                <span id="result-status-badge-plating" class="status-badge status-success">PASS</span>
+                            </div>
+                            <div style="display: flex; gap: 6px;">
+                                <button id="btn-export-md-plating" class="btn btn-outline"
+                                    style="padding: 4px 10px; font-size: 12px;" title="导出 Markdown 规范计算书">
+                                    📄 导出 Markdown
+                                </button>
+                                <button id="btn-export-docx-plating" class="btn btn-outline"
+                                    style="padding: 4px 10px; font-size: 12px;" title="导出 Word (.docx) 专业计算书">
+                                    📑 导出 Word
+                                </button>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <!-- 顶部结果概要通知栏 (实供与控制板厚/毛板厚与富余裕量) -->
+                            <div id="result-summary-plating" class="result-badge">
+                                💡 请点击上方“⚡ 立即校核计算”以执行外板及舱壁板最小净厚度校核
+                            </div>
+
+                            <!-- 直接呈现规范计算报告 (无需次级选项卡切换) -->
+                            <div id="report-md-plating" class="markdown-body"
+                                style="padding: 14px; background: #fafafa; border: 1px solid #e2e8f0; border-radius: 6px; min-height: 380px; overflow-x: auto;">
+                                💡 请点击上方“⚡ 立即校核计算”以执行外板及舱壁板最小净厚度校核并呈现完整的 DNV 规范计算报告...
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        </div>
+
+        <!-- ================================================================= -->
+        <!-- Tab 2: 主要支撑构件 PSM 尺寸与屈曲 (PSM) -->
+        <!-- ================================================================= -->
+        <div id="tab-psm" class="tab-pane">
+            <!-- 顶部全宽卡片：全船规范厚度对照总览表 (置顶全宽呈现) -->
+            <div class="card" style="margin-bottom: 16px;">
+                <div class="card-header" style="cursor: pointer;" id="header-psm-overview">
+                    <span class="card-title">📋 DNV 全船 9 项 PSM 最小净板厚规范对照总览表</span>
+                    <span id="psm-overview-toggle" style="font-size: 12px; color: var(--primary);">[收起 ▲]</span>
+                </div>
+                <div class="card-body" id="body-psm-overview">
+                    <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 6px;">
+                        计算公式: <span style="font-weight: 600; color: #1e40af;">t_net = a + b · min(L, 300) · √k</span> |
+                        点击右侧“填入校核”可快速调入下方进行单项校核与生成报告。
+                    </div>
+                    <div class="overview-table-wrapper">
+                        <table class="overview-table">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>主要支撑构件类别 (PSM Element)</th>
+                                    <th>系数 a</th>
+                                    <th>系数 b</th>
+                                    <th>要求净厚 t (mm)</th>
+                                    <th>推荐毛厚 t_gr (mm)</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbody-psm-overview"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="split-workspace">
+                <div class="workspace-col-left">
+                    <!-- 卡片 1: PSM 类别与参数 -->
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">【1. PSM 类别与基础参数 (DNV Pt.3 Ch.6 Sec.5 Table 1)】</span>
+                            <span class="info-tooltip" title="依据 DNV Pt.3 Ch.6 Sec.5 选取 9 项完整主要支撑构件类别">?</span>
+                        </div>
+                        <div class="card-body">
+                            <div class="form-grid">
+                                <div class="form-group col-span-2">
+                                    <label class="form-label" for="psm-element_desc">主要支撑构件类别 (完整 9 项分类):</label>
+                                    <select id="psm-element_desc" class="form-control">
+                                        <option value="Floors in general" selected>普通实肋板 (Floors in general) [a=5.0,
+                                            b=0.015]</option>
+                                        <option value="Bottom longitudinal girders in general">普通船底旁桁材 (Bottom
+                                            longitudinal girders) [a=5.0, b=0.017]</option>
+                                        <option
+                                            value="Bottom centreline girder below longitudinal bulkhead in cargo area if arranged">
+                                            货舱区纵舱壁下船底中桁材 [a=5.0, b=0.030]</option>
+                                        <option
+                                            value="Bottom centreline girder outside cargo area in general for cargo ships">
+                                            货船货舱区外船底中桁材 [a=5.0, b=0.030]</option>
+                                        <option
+                                            value="Bottom centreline girder over full length of other ship types than cargo ships">
+                                            非货船全长船底中桁材 [a=5.0, b=0.030]</option>
+                                        <option
+                                            value="Floors in aft peak tanks including reduced floors or floors with large opening">
+                                            艉尖舱实肋板及开大孔肋板 [a=5.0, b=0.025]</option>
+                                        <option
+                                            value="PSM at tank boundaries, boundaries of holds intended for cargo in bulk, single strength deck and shell up to freeboard deck">
+                                            液舱边界、散货舱、单层强力甲板及干舷甲板下 PSM [a=4.5, b=0.015]</option>
+                                        <option
+                                            value="PSM in deckhouses and superstructures and decks for vessels with more than 2 continuous decks above 0.7 D from baseline">
+                                            上层建筑、甲板室及 0.7D 以上 PSM [a=4.5, b=0.010]</option>
+                                        <option value="PSM in other areas">其他区域主要支撑构件 (PSM elsewhere) [a=4.5, b=0.010]
+                                        </option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="psm-L">规范船长 L (m):</label>
+                                    <input type="number" id="psm-L" class="form-control" value="200.0" step="1.0">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="psm-ReH">材料屈服极限 ReH (N/mm²):</label>
+                                    <select id="psm-ReH" class="form-control">
+                                        <option value="235">NV-NS (235 N/mm², k=1.00)</option>
+                                        <option value="315">NV-32 (315 N/mm², k=0.78)</option>
+                                        <option value="355" selected>NV-36 (355 N/mm², k=0.72)</option>
+                                        <option value="390">NV-40 (390 N/mm², k=0.68)</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="psm-tc">腐蚀裕量 tc (mm):</label>
+                                    <input type="number" id="psm-tc" class="form-control" value="1.5" step="0.5">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="psm-tw_act">实际提供腹板净厚 tw_act (mm):</label>
+                                    <input type="number" id="psm-tw_act" class="form-control" value="12.0" step="0.5">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 卡片 2: PSM 受压屈曲校核设置 -->
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">【2. PSM 腹板与面板受压屈曲校核 (DNV Pt.3 Ch.8 Sec.2)】</span>
+                            <label
+                                style="font-size: 12px; display: flex; align-items: center; gap: 4px; cursor: pointer;">
+                                <input type="checkbox" id="psm-check_buckling" checked> 启用屈曲校核
+                            </label>
+                        </div>
+                        <div class="card-body" id="psm-buckling-inputs">
+                            <div class="form-grid">
+                                <div class="form-group">
+                                    <label class="form-label" for="psm-sw">腹板支撑跨长/间距 sw (mm):</label>
+                                    <input type="number" id="psm-sw" class="form-control" value="800.0" step="20">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="psm-cw_type">腹板细长比系数 Cw:</label>
+                                    <select id="psm-cw_type" class="form-control">
+                                        <option value="100 (default)" selected>100 (通用默认单壳/常规位置)</option>
+                                        <option value="125 (双壳结构)">125 (双壳结构底桁/肋板)</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="psm-ptype">PSM 截面翼板形式:</label>
+                                    <select id="psm-ptype" class="form-control">
+                                        <option value="Angle, L2 and L3 bars" selected>角钢/带翼缘板 (Angle / Flanged)
+                                        </option>
+                                        <option value="T-bars">焊接 T 型截面 (T-bars)</option>
+                                        <option value="Bulb bars">球扁钢 (Bulb bars)</option>
+                                        <option value="Flat bars">扁钢 (Flat bars)</option>
+                                    </select>
+                                </div>
+                                <div class="form-group" id="group-psm-bf">
+                                    <label class="form-label" for="psm-bf_out">面板自由伸出宽度 bf-out (mm):</label>
+                                    <input type="number" id="psm-bf_out" class="form-control" value="90.0" step="5">
+                                </div>
+                                <div class="form-group" id="group-psm-tf">
+                                    <label class="form-label" for="psm-tf_act">实际面板净厚 tf_act (mm):</label>
+                                    <input type="number" id="psm-tf_act" class="form-control" value="14.0" step="0.5">
+                                </div>
+                                <div class="form-group col-span-2" id="group-psm-cf">
+                                    <label
+                                        style="font-size: 13px; display: flex; align-items: center; gap: 6px; cursor: pointer;">
+                                        <input type="checkbox" id="psm-cf_cond"> 非连续直面板并带有端部肘板 (Cf=22，否则默认为12)
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 卡片 3: DNV 全船 9 项 PSM 规范总览表 -->
+
+
+                    <!-- 卡片 4: 多 PSM Excel 批量校核 -->
+                    <div class="card">
+                        <div class="card-header"><span class="card-title">【📊 多 PSM Excel 批量校核】</span></div>
+                        <div class="card-body">
+                            <div class="drop-zone" id="drop-zone-psm">
+                                <div style="font-size: 26px; margin-bottom: 6px;">📥</div>
+                                <div style="font-weight: 600; color: #1e293b;">点击或拖拽主要支撑构件表格至此处执行批量校核</div>
+                                <div style="font-size: 12px; color: #64748b; margin-top: 4px;">支持 .xlsx / .xls / .csv 格式
+                                </div>
+                            </div>
+                            <div id="batch-status-psm"
+                                style="margin-bottom: 8px; font-weight: 600; font-size: 13px; display: none;"></div>
+                            <div class="batch-table-wrapper" id="batch-table-wrapper-psm" style="display: none;">
+                                <table class="batch-table" id="batch-table-psm">
+                                    <thead id="batch-thead-psm"></thead>
+                                    <tbody id="batch-tbody-psm"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 右侧工作区 -->
+                <div class="workspace-col-right">
+                    <div class="card" style="position: sticky; top: 120px;">
+                        <div class="card-header"
+                            style="display: flex; justify-content: space-between; align-items: center;">
+                            <div style="display: flex; align-items: center; gap: 8px;">
+                                <span class="card-title">【PSM 最小厚度与屈曲结论与计算书】</span>
+                                <span id="result-status-badge-psm" class="status-badge status-success">PASS</span>
+                            </div>
+                            <div style="display: flex; gap: 6px;">
+                                <button id="btn-export-md-psm" class="btn btn-outline"
+                                    style="padding: 4px 10px; font-size: 12px;">
+                                    📄 导出 Markdown
+                                </button>
+                                <button id="btn-export-docx-psm" class="btn btn-outline"
+                                    style="padding: 4px 10px; font-size: 12px;">
+                                    📑 导出 Word
+                                </button>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <!-- 顶部结果概要通知栏 (实供与控制板厚/毛板厚与富余裕量) -->
+                            <div id="result-summary-psm" class="result-badge">
+                                💡 请点击上方“⚡ 立即校核计算”以执行PSM 最小板厚与屈曲校核
+                            </div>
+
+                            <!-- 直接呈现规范计算报告 (无需次级选项卡切换) -->
+                            <div id="report-md-psm" class="markdown-body"
+                                style="padding: 14px; background: #fafafa; border: 1px solid #e2e8f0; border-radius: 6px; min-height: 380px; overflow-x: auto;">
+                                💡 请点击上方“⚡ 立即校核计算”以执行PSM 最小板厚与屈曲校核并呈现完整的 DNV 规范计算报告...
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        </div>
+
+        <!-- ================================================================= -->
+        <!-- Tab 3: 骨材及防倾肘板最小厚度与屈曲 (Stiffeners) -->
+        <!-- ================================================================= -->
+        <div id="tab-stiffener" class="tab-pane">
+            <!-- 顶部全宽卡片：全船规范厚度对照总览表 (置顶全宽呈现) -->
+            <div class="card" style="margin-bottom: 16px;">
+                <div class="card-header" style="cursor: pointer;" id="header-stiff-overview">
+                    <span class="card-title">📋 DNV 全船 10 项骨材及防倾肘板最小厚度规范总览表</span>
+                    <span id="stiff-overview-toggle" style="font-size: 12px; color: var(--primary);">[收起
+                        ▲]</span>
+                </div>
+                <div class="card-body" id="body-stiff-overview">
+                    <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 6px;">
+                        计算公式: <span style="font-weight: 600; color: #1e40af;">t_net = a + b · min(L, 200) · √k</span> |
+                        点击右侧“填入校核”可快速调入下方进行单项校核与生成报告。
+                    </div>
+                    <div class="overview-table-wrapper">
+                        <table class="overview-table">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>骨材结构位置 (Location)</th>
+                                    <th>系数 a</th>
+                                    <th>系数 b</th>
+                                    <th>要求净厚 t (mm)</th>
+                                    <th>推荐毛厚 t_gr (mm)</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbody-stiff-overview"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="split-workspace">
+                <div class="workspace-col-left">
+                    <!-- 卡片 1: 骨材区域与材料 -->
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">【1. 骨材及防倾肘板区域位置 (DNV Pt.3 Ch.6 Sec.4 Table 1)】</span>
+                            <span class="info-tooltip" title="依据 DNV Pt.3 Ch.6 Sec.4 选取 10 项完整骨材及防倾肘板结构区域">?</span>
+                        </div>
+                        <div class="card-body">
+                            <div class="form-grid">
+                                <div class="form-group col-span-2">
+                                    <label class="form-label" for="st-location">骨材所在区域位置 (完整 10 项分类):</label>
+                                    <select id="st-location" class="form-control">
+                                        <option value="Keel">平板龙骨骨材及端肘板 (Keel) [a=5.0, b=0.04]</option>
+                                        <option value="Bottom and bilge" selected>船底及舭部骨材及端肘板 (Bottom & bilge) [a=4.5,
+                                            b=0.03]</option>
+                                        <option
+                                            value="Side shell and superstructure side: From upper end of bilge plating to T_SC + 4.6 m">
+                                            舷侧骨材: 舭部上缘至 T_SC + 4.6m [a=4.0, b=0.03]</option>
+                                        <option
+                                            value="Side shell and superstructure side: From T_SC + 4.6 m to T_SC + 6.9 m">
+                                            舷侧骨材: T_SC + 4.6m 至 T_SC + 6.9m [a=4.0, b=0.02]</option>
+                                        <option
+                                            value="Side shell and superstructure side: From T_SC + 6.9 m to T_SC + 9.2 m">
+                                            舷侧骨材: T_SC + 6.9m 至 T_SC + 9.2m [a=4.0, b=0.01]</option>
+                                        <option value="Side shell and superstructure side: Elsewhere">舷侧骨材: 其余部位
+                                            (Elsewhere) [a=4.0, b=0.01]</option>
+                                        <option
+                                            value="Tank boundary, boundary of cargo holds for dry bulk cargo, single strength deck and shell up to freeboard deck">
+                                            液舱边界、散货舱、单层强力甲板及干舷甲板下骨材 [a=4.0, b=0.015]</option>
+                                        <option
+                                            value="Structures in deckhouse and superstructure and decks for vessels with more than 2 continuous decks above 0.7 D from baseline">
+                                            上层建筑、甲板室及 0.7D 以上两层连续甲板船骨材 [a=4.0, b=0.01]</option>
+                                        <option value="Other structure">其余常规内部结构骨材 (Other structure) [a=4.0, b=0.01]
+                                        </option>
+                                        <option value="Tripping brackets">防倾肘板 (Tripping brackets) [a=5.0, b=0.01]
+                                        </option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="st-L">规范船长 L (m):</label>
+                                    <input type="number" id="st-L" class="form-control" value="200.0" step="1.0">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="st-ReH">材料屈服极限 ReH (N/mm²):</label>
+                                    <select id="st-ReH" class="form-control">
+                                        <option value="235">NV-NS (235 N/mm², k=1.00)</option>
+                                        <option value="315">NV-32 (315 N/mm², k=0.78)</option>
+                                        <option value="355" selected>NV-36 (355 N/mm², k=0.72)</option>
+                                        <option value="390">NV-40 (390 N/mm², k=0.68)</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="st-tc">腐蚀裕量 tc (mm):</label>
+                                    <input type="number" id="st-tc" class="form-control" value="1.5" step="0.5">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="st-tw_act">实际提供腹板净厚 tw_act (mm):</label>
+                                    <input type="number" id="st-tw_act" class="form-control" value="9.0" step="0.5">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 卡片 2: 骨材受压屈曲校核 -->
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">【2. 骨材局部受压屈曲校核设置 (DNV Pt.3 Ch.8 Sec.2)】</span>
+                            <label
+                                style="font-size: 12px; display: flex; align-items: center; gap: 4px; cursor: pointer;">
+                                <input type="checkbox" id="st-check_buckling" checked> 启用屈曲校核
+                            </label>
+                        </div>
+                        <div class="card-body" id="st-buckling-inputs">
+                            <div class="form-grid">
+                                <div class="form-group">
+                                    <label class="form-label" for="st-ptype">型材截面形式:</label>
+                                    <select id="st-ptype" class="form-control">
+                                        <option value="Angle, L2 and L3 bars" selected>角钢 (Angle, L2/L3)</option>
+                                        <option value="T-bars">焊接 T 型截面 (T-bars)</option>
+                                        <option value="Bulb bars">球扁钢 (Bulb bars)</option>
+                                        <option value="Flat bars">扁钢 (Flat bars)</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="st-hw">腹板高度 hw (mm):</label>
+                                    <input type="number" id="st-hw" class="form-control" value="250.0" step="10">
+                                </div>
+                                <div class="form-group" id="group-st-bf">
+                                    <label class="form-label" for="st-bf_out">面板自由伸出宽 bf-out (mm):</label>
+                                    <input type="number" id="st-bf_out" class="form-control" value="90.0" step="5">
+                                </div>
+                                <div class="form-group" id="group-st-tf">
+                                    <label class="form-label" for="st-tf_act">实际面板净厚 tf_act (mm):</label>
+                                    <input type="number" id="st-tf_act" class="form-control" value="12.0" step="0.5">
+                                </div>
+                                <div class="form-group col-span-2" id="group-st-cf">
+                                    <label
+                                        style="font-size: 13px; display: flex; align-items: center; gap: 6px; cursor: pointer;">
+                                        <input type="checkbox" id="st-cf_cond"> 非连续直面板并带有端部肘板 (Cf=22，否则为12)
+                                    </label>
+                                </div>
+                                <div class="form-group col-span-2" id="group-st-cw" style="display: none;">
+                                    <label class="form-label" for="st-cw_cond">扁钢细长比系数 Cw 约束条件:</label>
+                                    <select id="st-cw_cond" class="form-control">
+                                        <option value="Default (Cw=22)" selected>通用默认条件 (Cw=22)</option>
+                                        <option value="横向受载&不参与总纵(Cw=26)">横向受载，且不参与船体梁总纵弯曲 (Cw=26)</option>
+                                        <option value="于压载舱水密肋板上(Cw=30)">设于压载舱水密肋板上 (Cw=30)</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 卡片 3: DNV 全船 10 项骨材规范总览表 -->
+
+
+                    <!-- 卡片 4: 多骨材 Excel 批量校核 -->
+                    <div class="card">
+                        <div class="card-header"><span class="card-title">【📊 多骨材 Excel 批量校核】</span></div>
+                        <div class="card-body">
+                            <div class="drop-zone" id="drop-zone-stiffener">
+                                <div style="font-size: 26px; margin-bottom: 6px;">📥</div>
+                                <div style="font-weight: 600; color: #1e293b;">点击或拖拽骨材表格至此处执行批量校核</div>
+                                <div style="font-size: 12px; color: #64748b; margin-top: 4px;">支持 .xlsx / .xls / .csv 格式
+                                </div>
+                            </div>
+                            <div id="batch-status-stiffener"
+                                style="margin-bottom: 8px; font-weight: 600; font-size: 13px; display: none;"></div>
+                            <div class="batch-table-wrapper" id="batch-table-wrapper-stiffener" style="display: none;">
+                                <table class="batch-table" id="batch-table-stiffener">
+                                    <thead id="batch-thead-stiffener"></thead>
+                                    <tbody id="batch-tbody-stiffener"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 右侧工作区 -->
+                <div class="workspace-col-right">
+                    <div class="card" style="position: sticky; top: 120px;">
+                        <div class="card-header"
+                            style="display: flex; justify-content: space-between; align-items: center;">
+                            <div style="display: flex; align-items: center; gap: 8px;">
+                                <span class="card-title">【骨材及防倾肘板校核结论与计算书】</span>
+                                <span id="result-status-badge-stiffener" class="status-badge status-success">PASS</span>
+                            </div>
+                            <div style="display: flex; gap: 6px;">
+                                <button id="btn-export-md-stiffener" class="btn btn-outline"
+                                    style="padding: 4px 10px; font-size: 12px;">
+                                    📄 导出 Markdown
+                                </button>
+                                <button id="btn-export-docx-stiffener" class="btn btn-outline"
+                                    style="padding: 4px 10px; font-size: 12px;">
+                                    📑 导出 Word
+                                </button>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <!-- 顶部结果概要通知栏 (实供与控制板厚/毛板厚与富余裕量) -->
+                            <div id="result-summary-stiffener" class="result-badge">
+                                💡 请点击上方“⚡ 立即校核计算”以执行骨材及防倾肘板最小厚度与屈曲校核
+                            </div>
+
+                            <!-- 直接呈现规范计算报告 (无需次级选项卡切换) -->
+                            <div id="report-md-stiffener" class="markdown-body"
+                                style="padding: 14px; background: #fafafa; border: 1px solid #e2e8f0; border-radius: 6px; min-height: 380px; overflow-x: auto;">
+                                💡 请点击上方“⚡ 立即校核计算”以执行骨材及防倾肘板最小厚度与屈曲校核并呈现完整的 DNV 规范计算报告...
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        </div>
+
+        <!-- ================================================================= -->
+        <!-- Tab 4: PSM 腹板加强筋刚度与最优选型 (PSM Web Stiffeners) -->
+        <!-- ================================================================= -->
+        <div id="tab-psm_web" class="tab-pane">
+            <div class="split-workspace">
+                <div class="workspace-col-left">
+                    <!-- 卡片 1: 腹板加强筋参数输入 -->
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">【1. PSM 腹板加强筋布置与参数 (DNV Pt.3 Ch.8 Sec.2)】</span>
+                            <span class="info-tooltip" title="依据 DNV Pt.3 Ch.8 Sec.2 校核腹板加强筋惯性矩 Ist 与屈曲要求">?</span>
+                        </div>
+                        <div class="card-body">
+                            <div class="form-grid">
+                                <div class="form-group col-span-2">
+                                    <label class="form-label" for="web-arrangement">加强筋布置方式:</label>
+                                    <select id="web-arrangement" class="form-control">
+                                        <option value="A: 平行于PSM跨距 (Fitted along PSM span)" selected>方式 A: 平行于 PSM 跨距布置
+                                            (Fitted along PSM span)</option>
+                                        <option value="B: 垂直于PSM跨距 (Fitted normal to PSM span)">方式 B: 垂直于 PSM 跨距布置
+                                            (Fitted normal to PSM span)</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="web-l_span">板格长/加强筋跨距 l (m):</label>
+                                    <input type="number" id="web-l_span" class="form-control" value="2.4" step="0.1">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="web-s_spacing">加强筋间距 s (mm):</label>
+                                    <input type="number" id="web-s_spacing" class="form-control" value="800.0"
+                                        step="50">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="web-c_ratio">刚度细长比系数 C:</label>
+                                    <input type="number" id="web-c_ratio" class="form-control" value="0.72" step="0.01">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="web-ReH">材料屈服极限 ReH (N/mm²):</label>
+                                    <select id="web-ReH" class="form-control">
+                                        <option value="235">NV-NS (235 N/mm²)</option>
+                                        <option value="315">NV-32 (315 N/mm²)</option>
+                                        <option value="355" selected>NV-36 (355 N/mm²)</option>
+                                        <option value="390">NV-40 (390 N/mm²)</option>
+                                    </select>
+                                </div>
+                                <div class="form-group col-span-2">
+                                    <label class="form-label" for="web-psm_type_sel">PSM 所属类别 (自动联动腹板厚度):</label>
+                                    <select id="web-psm_type_sel" class="form-control">
+                                        <option value="-- 自定义PSM板厚 --">-- 自定义 PSM 腹板板厚 --</option>
+                                        <option value="Floors in general" selected>普通实肋板 (Floors in general)</option>
+                                        <option value="Bottom longitudinal girders in general">普通船底旁桁材 (Bottom
+                                            longitudinal girders)</option>
+                                        <option
+                                            value="Bottom centreline girder below longitudinal bulkhead in cargo area if arranged">
+                                            货舱区纵舱壁下船底中桁材</option>
+                                        <option
+                                            value="Bottom centreline girder outside cargo area in general for cargo ships">
+                                            货船货舱区外船底中桁材</option>
+                                        <option
+                                            value="Bottom centreline girder over full length of other ship types than cargo ships">
+                                            非货船全长船底中桁材</option>
+                                        <option
+                                            value="Floors in aft peak tanks including reduced floors or floors with large opening">
+                                            艉尖舱实肋板及开大孔肋板</option>
+                                        <option
+                                            value="PSM at tank boundaries, boundaries of holds intended for cargo in bulk, single strength deck and shell up to freeboard deck">
+                                            液舱边界、散货舱、强力甲板及干舷甲板下 PSM</option>
+                                        <option
+                                            value="PSM in deckhouses and superstructures and decks for vessels with more than 2 continuous decks above 0.7 D from baseline">
+                                            上层建筑、甲板室及 0.7D 以上 PSM</option>
+                                        <option value="PSM in other areas">其他区域主要支撑构件 (PSM elsewhere)</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="web-tw_psm">PSM 腹板净厚 tw (mm):</label>
+                                    <input type="number" id="web-tw_psm" class="form-control" value="12.0" step="0.5">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 卡片 2: 迭代最优规格或手动校核 -->
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">【2. 骨材截面形式与最优选型 (Profile Selection)】</span>
+                            <label
+                                style="font-size: 12px; display: flex; align-items: center; gap: 4px; cursor: pointer;">
+                                <input type="checkbox" id="web-manual_check"> 手动输入规格校核
+                            </label>
+                        </div>
+                        <div class="card-body">
+                            <div class="form-grid">
+                                <div class="form-group col-span-2">
+                                    <label class="form-label" for="web-iter_ptype">目标骨材截面类型:</label>
+                                    <select id="web-iter_ptype" class="form-control">
+                                        <option value="球扁钢 (HP Bulb)" selected>球扁钢 (HP Bulb)</option>
+                                        <option value="焊接T型钢 (Welded T)">焊接 T 型钢 (Welded T)</option>
+                                        <option value="扁钢 (Flat Bar)">扁钢 (Flat Bar)</option>
+                                    </select>
+                                </div>
+                                <div class="form-group col-span-2" id="group-web-iter_cf" style="display: none;">
+                                    <label
+                                        style="font-size: 13px; display: flex; align-items: center; gap: 6px; cursor: pointer;">
+                                        <input type="checkbox" id="web-iter_cf_cond"> 非连续直面板并带有端部肘板 (Cf=22)
+                                    </label>
+                                </div>
+                                <div class="form-group col-span-2" id="group-web-iter_cw" style="display: none;">
+                                    <label class="form-label" for="web-iter_cw_cond">扁钢细长比系数 Cw 约束条件:</label>
+                                    <select id="web-iter_cw_cond" class="form-control">
+                                        <option value="Default (Cw=22)" selected>通用默认条件 (Cw=22)</option>
+                                        <option value="横向受载，不参与船体梁总纵弯曲(Cw=26)">横向受载，不参与船体梁总纵弯曲 (Cw=26)</option>
+                                        <option value="于压载舱水密肋板上(Cw=30)">设于压载水舱水密肋板上 (Cw=30)</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <!-- 手动输入尺寸区域 (仅当勾选时显示) -->
+                            <div id="web-manual-container"
+                                style="display: none; border-top: 1px dashed var(--border); padding-top: 12px; margin-top: 8px;">
+                                <div style="font-weight: 600; font-size: 13px; margin-bottom: 8px; color: #1e40af;">
+                                    手动输入型材规格参数:</div>
+                                <div class="form-grid">
+                                    <div class="form-group">
+                                        <label class="form-label" for="web-manual_hw">腹板高 hw (mm):</label>
+                                        <input type="number" id="web-manual_hw" class="form-control" value="160.0"
+                                            step="5">
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label" for="web-manual_tw">腹板净厚 tw (mm):</label>
+                                        <input type="number" id="web-manual_tw" class="form-control" value="8.0"
+                                            step="0.5">
+                                    </div>
+                                    <div class="form-group" id="group-web-manual_bf" style="display: none;">
+                                        <label class="form-label" for="web-manual_bf">面板宽 bf (mm):</label>
+                                        <input type="number" id="web-manual_bf" class="form-control" value="90.0"
+                                            step="5">
+                                    </div>
+                                    <div class="form-group" id="group-web-manual_tf" style="display: none;">
+                                        <label class="form-label" for="web-manual_tf">面板净厚 tf (mm):</label>
+                                        <input type="number" id="web-manual_tf" class="form-control" value="10.0"
+                                            step="0.5">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 卡片 3: PSM 腹板加强筋批量校核 -->
+                    <div class="card">
+                        <div class="card-header"><span class="card-title">【📊 PSM 腹板加强筋 Excel 批量选型】</span></div>
+                        <div class="card-body">
+                            <div class="drop-zone" id="drop-zone-psm_web">
+                                <div style="font-size: 26px; margin-bottom: 6px;">📥</div>
+                                <div style="font-weight: 600; color: #1e293b;">点击或拖拽加强筋表格至此处批量执行选型与校核</div>
+                                <div style="font-size: 12px; color: #64748b; margin-top: 4px;">支持 .xlsx / .xls / .csv 格式
+                                </div>
+                            </div>
+                            <div id="batch-status-psm_web"
+                                style="margin-bottom: 8px; font-weight: 600; font-size: 13px; display: none;"></div>
+                            <div class="batch-table-wrapper" id="batch-table-wrapper-psm_web" style="display: none;">
+                                <table class="batch-table" id="batch-table-psm_web">
+                                    <thead id="batch-thead-psm_web"></thead>
+                                    <tbody id="batch-tbody-psm_web"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 右侧工作区 -->
+                <div class="workspace-col-right">
+                    <div class="card" style="position: sticky; top: 120px;">
+                        <div class="card-header"
+                            style="display: flex; justify-content: space-between; align-items: center;">
+                            <div style="display: flex; align-items: center; gap: 8px;">
+                                <span class="card-title">【PSM 腹板加强筋刚度与选型报告】</span>
+                                <span id="result-status-badge-psm_web" class="status-badge status-success">PASS</span>
+                            </div>
+                            <div style="display: flex; gap: 6px;">
+                                <button id="btn-export-md-psm_web" class="btn btn-outline"
+                                    style="padding: 4px 10px; font-size: 12px;">
+                                    📄 导出 Markdown
+                                </button>
+                                <button id="btn-export-docx-psm_web" class="btn btn-outline"
+                                    style="padding: 4px 10px; font-size: 12px;">
+                                    📑 导出 Word
+                                </button>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <!-- 顶部结果概要通知栏 (实供与控制板厚/毛板厚与富余裕量) -->
+                            <div id="result-summary-psm_web" class="result-badge">
+                                💡 请点击上方“⚡ 立即校核计算”以执行PSM 腹板加强筋智能选型
+                            </div>
+
+                            <!-- 直接呈现规范计算报告 (无需次级选项卡切换) -->
+                            <div id="report-md-psm_web" class="markdown-body"
+                                style="padding: 14px; background: #fafafa; border: 1px solid #e2e8f0; border-radius: 6px; min-height: 380px; overflow-x: auto;">
+                                💡 请点击上方“⚡ 立即校核计算”以执行PSM 腹板加强筋智能选型并呈现完整的 DNV 规范计算报告...
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        </div>
+
+        <!-- ================================================================= -->
+        <!-- Tab 5: 组合剖面力学特性与截面模数 (Section Properties) -->
+        <!-- ================================================================= -->
+        <div id="tab-section" class="tab-pane">
+            <div class="split-workspace">
+                <div class="workspace-col-left">
+                    <!-- 卡片 1: 组合剖面参数输入 -->
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">【1. 骨材与附连带板参数输入 (DNV Pt.3 Ch.3 Sec.6)】</span>
+                            <span class="info-tooltip"
+                                title="依据 DNV-RU-SHIP Pt.3 Ch.3 Sec.6 [4.2] 精确计算型材截面形心、中性轴 z、惯性矩 Iy 与截面模数 Wy">?</span>
+                        </div>
+                        <div class="card-body">
+                            <div class="form-grid">
+                                <div class="form-group col-span-2">
+                                    <label class="form-label" for="sec-ptype">骨材截面形式:</label>
+                                    <select id="sec-ptype" class="form-control">
+                                        <option value="球扁钢 (HP Bulb)" selected>球扁钢 (HP Bulb - 内置 DNV 等效角钢转换)</option>
+                                        <option value="焊接T型钢 (Welded T)">焊接 T 型钢 (Welded T-bar)</option>
+                                        <option value="角钢 (Angle, L2 and L3 Bars)">角钢 (Angle, L2/L3)</option>
+                                        <option value="扁钢 (Flat Bar)">扁钢 (Flat Bar)</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="sec-b">附连带板宽度 b (mm):</label>
+                                    <input type="number" id="sec-b" class="form-control" value="800.0" step="20">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="sec-t_deck">带板净厚度 tp (mm):</label>
+                                    <input type="number" id="sec-t_deck" class="form-control" value="12.0" step="0.5">
+                                </div>
+
+                                <!-- 球扁钢尺寸项 -->
+                                <div class="form-group" id="group-sec-hp_bhw">
+                                    <label class="form-label" for="sec-hp_bhw">球扁钢公称高 bhw (mm):</label>
+                                    <input type="number" id="sec-hp_bhw" class="form-control" value="200.0" step="10">
+                                </div>
+                                <div class="form-group" id="group-sec-hp_btw">
+                                    <label class="form-label" for="sec-hp_btw">球扁钢公称厚 btw (mm):</label>
+                                    <input type="number" id="sec-hp_btw" class="form-control" value="10.0" step="0.5">
+                                </div>
+
+                                <!-- T型钢/角钢/扁钢尺寸项 -->
+                                <div class="form-group" id="group-sec-hw" style="display: none;">
+                                    <label class="form-label" for="sec-hw">腹板高度 hw (mm):</label>
+                                    <input type="number" id="sec-hw" class="form-control" value="250.0" step="10">
+                                </div>
+                                <div class="form-group" id="group-sec-tw" style="display: none;">
+                                    <label class="form-label" for="sec-tw">腹板净厚 tw (mm):</label>
+                                    <input type="number" id="sec-tw" class="form-control" value="10.0" step="0.5">
+                                </div>
+                                <div class="form-group" id="group-sec-bf" style="display: none;">
+                                    <label class="form-label" for="sec-bf">面板宽度 bf (mm):</label>
+                                    <input type="number" id="sec-bf" class="form-control" value="90.0" step="5">
+                                </div>
+                                <div class="form-group" id="group-sec-tf" style="display: none;">
+                                    <label class="form-label" for="sec-tf">面板净厚 tf (mm):</label>
+                                    <input type="number" id="sec-tf" class="form-control" value="14.0" step="0.5">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 卡片 2: 剖面 Excel 批量计算 -->
+                    <div class="card">
+                        <div class="card-header"><span class="card-title">【📊 组合剖面 Excel 批量力学特性计算】</span></div>
+                        <div class="card-body">
+                            <div class="drop-zone" id="drop-zone-section">
+                                <div style="font-size: 26px; margin-bottom: 6px;">📥</div>
+                                <div style="font-weight: 600; color: #1e293b;">点击或拖拽截面表格至此处批量计算剖面惯性矩与模数</div>
+                                <div style="font-size: 12px; color: #64748b; margin-top: 4px;">支持 .xlsx / .xls / .csv 格式
+                                </div>
+                            </div>
+                            <div id="batch-status-section"
+                                style="margin-bottom: 8px; font-weight: 600; font-size: 13px; display: none;"></div>
+                            <div class="batch-table-wrapper" id="batch-table-wrapper-section" style="display: none;">
+                                <table class="batch-table" id="batch-table-section">
+                                    <thead id="batch-thead-section"></thead>
+                                    <tbody id="batch-tbody-section"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 右侧工作区 -->
+                <div class="workspace-col-right">
+                    <div class="card" style="position: sticky; top: 120px;">
+                        <div class="card-header"
+                            style="display: flex; justify-content: space-between; align-items: center;">
+                            <div style="display: flex; align-items: center; gap: 8px;">
+                                <span class="card-title">【组合剖面力学特性与模数计算报告】</span>
+                                <span id="result-status-badge-section"
+                                    class="status-badge status-success">CALCULATED</span>
+                            </div>
+                            <div style="display: flex; gap: 6px;">
+                                <button id="btn-export-md-section" class="btn btn-outline"
+                                    style="padding: 4px 10px; font-size: 12px;">
+                                    📄 导出 Markdown
+                                </button>
+                                <button id="btn-export-docx-section" class="btn btn-outline"
+                                    style="padding: 4px 10px; font-size: 12px;">
+                                    📑 导出 Word
+                                </button>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <!-- 顶部结果概要通知栏 (实供与控制板厚/毛板厚与富余裕量) -->
+                            <div id="result-summary-section" class="result-badge">
+                                💡 请点击上方“⚡ 立即校核计算”以执行组合截面力学特性分析
+                            </div>
+
+                            <!-- 直接呈现规范计算报告 (无需次级选项卡切换) -->
+                            <div id="report-md-section" class="markdown-body"
+                                style="padding: 14px; background: #fafafa; border: 1px solid #e2e8f0; border-radius: 6px; min-height: 380px; overflow-x: auto;">
+                                💡 请点击上方“⚡ 立即校核计算”以执行组合截面力学特性分析并呈现完整的 DNV 规范计算报告...
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        </div>
+
+    </main>
+
+    <!-- 离线 JavaScript 脚本依赖 -->
+    <script src="js/katex.min.js"></script>
+    <script src="js/markdown_renderer.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/app.js"></script>
+</body>
+
+</html>

@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>船舶运动与空间加速度场计算系统 - DNV-RU-SHIP Pt.3 Ch.4 Sec.3 & Sec.4</title>
+    <link rel="stylesheet" href="css/style.css?v=20261118_v4">
+    <script src="js/markdown_renderer.js?v=20261118_v4"></script>
+    <style>
+        .split-workspace {
+            display: grid;
+            grid-template-columns: minmax(480px, 540px) 1fr;
+            gap: 20px;
+            align-items: start;
+        }
+
+        @media (max-width: 1100px) {
+            .split-workspace {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .form-grid-3 {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+        }
+
+        .form-grid-2 {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+        }
+
+        .drop-zone {
+            border: 2px dashed var(--border-strong, #cbd5e1);
+            border-radius: var(--radius-md, 8px);
+            padding: 18px;
+            text-align: center;
+            background: #fafafa;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            margin-bottom: 12px;
+        }
+
+        .drop-zone:hover,
+        .drop-zone.dragover {
+            border-color: #2563eb;
+            background: #eff6ff;
+        }
+
+        .batch-table-wrapper {
+            max-height: 480px;
+            overflow: auto;
+            border: 1px solid var(--border, #e2e8f0);
+            border-radius: var(--radius-sm, 6px);
+            background: #ffffff;
+        }
+
+        .batch-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+            white-space: nowrap;
+        }
+
+        .batch-table th {
+            background: #f1f5f9;
+            padding: 8px 12px;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            border-bottom: 2px solid var(--border, #e2e8f0);
+            text-align: left;
+            font-weight: 700;
+            color: #334155;
+        }
+
+        .batch-table td {
+            padding: 6px 12px;
+            border-bottom: 1px solid var(--border, #e2e8f0);
+            color: #1e293b;
+        }
+
+        .batch-group-header td {
+            background: #eff6ff !important;
+            color: #1d4ed8 !important;
+            font-weight: 700;
+            font-size: 12.5px;
+            border-top: 2px solid #bfdbfe !important;
+            border-bottom: 1px solid #bfdbfe !important;
+            padding: 7px 12px;
+        }
+
+        .btn-help-icon {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #e0f2fe;
+            color: #0369a1;
+            font-size: 11px;
+            font-weight: 700;
+            border: 1px solid #7dd3fc;
+            cursor: pointer;
+            margin-left: 6px;
+            vertical-align: middle;
+            transition: all 0.15s ease;
+            line-height: 1;
+            padding: 0;
+        }
+
+        .btn-help-icon:hover {
+            background: #0284c7;
+            color: #ffffff;
+            border-color: #0284c7;
+            transform: scale(1.1);
+        }
+
+        .sub-tabs-bar {
+            display: flex;
+            gap: 4px;
+            border-bottom: 1px solid #e2e8f0;
+            margin-top: 14px;
+            margin-bottom: 12px;
+        }
+
+        .sub-tab-btn {
+            background: transparent;
+            border: none;
+            border-bottom: 2px solid transparent;
+            padding: 8px 16px;
+            font-size: 13px;
+            font-weight: 600;
+            color: #64748b;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .sub-tab-btn:hover {
+            color: #2563eb;
+        }
+
+        .sub-tab-btn.active {
+            color: #2563eb;
+            border-bottom-color: #2563eb;
+            background: #ffffff;
+        }
+
+        .summary-badge-bar {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+
+        .summary-badge-item {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+            padding: 8px 12px;
+            text-align: center;
+        }
+
+        .summary-badge-item .s-label {
+            font-size: 11.5px;
+            color: #64748b;
+            margin-bottom: 2px;
+        }
+
+        .summary-badge-item .s-value {
+            font-size: 16px;
+            font-weight: 700;
+            color: #0f172a;
+        }
+
+        .summary-badge-item .s-value.highlight-red {
+            color: #dc2626;
+        }
+
+        .summary-badge-item .s-value.highlight-blue {
+            color: #2563eb;
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- 顶部应用栏 (Top Header) -->
+    <header class="top-header">
+        <div class="brand-box">
+            <span class="brand-icon">🌊</span>
+            <div>
+                <div class="brand-title">船舶运动与加速度计算系统</div>
+                <div class="brand-subtitle">规范依据: DNV-RU-SHIP Pt.3 Ch.4 Sec.3 & Sec.4 </div>
+            </div>
+        </div>
+        <div class="header-actions">
+            <button id="btn-calc" class="btn btn-success" title="执行当前空间点运动与加速度规范校核计算">
+                ⚡ 立即校核计算
+            </button>
+            <button id="btn-download-tpl" class="btn btn-outline" title="下载空间多点加速度标准 Excel 填报模板">
+                📥 下载 Excel 模板
+            </button>
+            <button id="btn-upload-file" class="btn btn-outline" title="上传填好的 Excel 或 CSV 文件批量计算">
+                📂 导入 Excel 批量计算
+            </button>
+            <input type="file" id="batch-file-input" accept=".xlsx,.xls,.csv" style="display:none;">
+            <button id="btn-export-excel" class="btn btn-outline" title="导出当前批量计算结果为 Excel 报告" disabled>
+                📊 导出计算结果
+            </button>
+            <button id="btn-reset" class="btn btn-outline" title="恢复为系统内置标准示例船型数据">
+                🔄 恢复默认
+            </button>
+        </div>
+    </header>
+
+    <!-- 主工作区 (Main Workspace) -->
+    <main class="app-container">
+        <div class="split-workspace">
+
+            <!-- 左侧输入区 -->
+            <div class="workspace-col-left">
+
+                <!-- 卡片 1: 船舶主尺度与浮性参数 -->
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">【1. 船舶主尺度与浮性参数】</span>
+                        <button type="button" class="btn-help-icon" data-schematic="ship_particulars"
+                            title="查看主尺度与浮性规范条文释义">?</button>
+                    </div>
+                    <div class="card-body">
+                        <div class="form-grid-3">
+                            <div class="form-group">
+                                <label>规范船长 L (m): <button type="button" class="btn-help-icon"
+                                        data-schematic="rule_length"
+                                        title="规范船长 L: 夏季载重水线测得船长，适用所有运动响应与波浪动力学公式计算。点击查看详情">?</button></label>
+                                <input type="number" id="inp-L" value="180.0" step="1.0" min="20.0" max="500.0"
+                                    class="form-control" required>
+                            </div>
+                            <div class="form-group">
+                                <label>船体型宽 B (m): <button type="button" class="btn-help-icon"
+                                        data-schematic="rule_breadth"
+                                        title="船体型宽 B: 船体最宽处两舷肋骨外缘之间的水平距离。点击查看详情">?</button></label>
+                                <input type="number" id="inp-B" value="32.2" step="0.1" min="5.0" max="80.0"
+                                    class="form-control" required>
+                            </div>
+                            <div class="form-group">
+                                <label>船体型深 D (m): <button type="button" class="btn-help-icon"
+                                        data-schematic="rule_depth"
+                                        title="船体型深 D: 从基线垂直量至干舷甲板下表面的距离。点击查看详情">?</button></label>
+                                <input type="number" id="inp-D" value="19.0" step="0.1" min="2.0" max="50.0"
+                                    class="form-control" required>
+                            </div>
+                        </div>
+
+                        <div class="form-grid-3" style="margin-top: 10px;">
+                            <div class="form-group">
+                                <label>夏季吃水 T_SC (m): <button type="button" class="btn-help-icon"
+                                        data-schematic="draft_sc"
+                                        title="夏季吃水 T_SC: 对应夏季载重线吃水，反映满载极端浮态。点击查看详情">?</button></label>
+                                <input type="number" id="inp-T_sc" value="11.0" step="0.1" min="1.0" max="30.0"
+                                    class="form-control" required>
+                            </div>
+                            <div class="form-group">
+                                <label>评估吃水 T_LC (m): <button type="button" class="btn-help-icon"
+                                        data-schematic="draft_lc"
+                                        title="评估吃水 T_LC: 对应当前评估工况的实际平均吃水，计算吃水比 f_T。点击查看详情">?</button></label>
+                                <input type="number" id="inp-T_lc" value="9.0" step="0.1" min="1.0" max="30.0"
+                                    class="form-control" required>
+                            </div>
+                            <div class="form-group">
+                                <label>方形系数 C_B: <button type="button" class="btn-help-icon" data-schematic="block_coef"
+                                        title="方形系数 C_B: 排水量与主尺度乘积的比值，留空自动按规范经验估算。点击查看详情">?</button></label>
+                                <input type="number" id="inp-Cb" value="0.80" step="0.01" min="0.4" max="0.95"
+                                    class="form-control">
+                            </div>
+                        </div>
+
+                        <div class="form-grid-2" style="margin-top: 10px;">
+                            <div class="form-group">
+                                <label>设计排水量 Δ (t): <button type="button" class="btn-help-icon"
+                                        data-schematic="displacement"
+                                        title="设计排水量 Δ: 全船实际排水重量(t)，留空自动按 L·B·T·Cb 估算。点击查看详情">?</button></label>
+                                <input type="number" id="inp-Delta" value="52328" step="10" class="form-control"
+                                    placeholder="留空按 L·B·T_sc·Cb 自动估算">
+                            </div>
+                            <div class="form-group" style="display: flex; align-items: flex-end;">
+                                <button type="button" id="btn-calc-delta" class="btn btn-outline"
+                                    style="width: 100%; height: 38px;" title="根据主尺度 L, B, T_SC 与 Cb 自动重算设计排水量">
+                                    ⚙️ 自动估算排水量 Δ
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 卡片 2: 空间计算点坐标与稳性控制 -->
+                <div class="card" style="margin-top: 14px;">
+                    <div class="card-header">
+                        <span class="card-title">【2. 空间计算点坐标与稳性控制】</span>
+                        <button type="button" class="btn-help-icon" data-schematic="coordinate_system"
+                            title="查看三维空间坐标系 (AP/CL/BL) 与符号规定。点击查看详情">?</button>
+                    </div>
+                    <div class="card-body">
+                        <div class="form-grid-3">
+                            <div class="form-group">
+                                <label>纵向 x (m，距AP): <button type="button" class="btn-help-icon"
+                                        data-schematic="coord_x"
+                                        title="纵向坐标 x: 沿船长方向，由艉垂线 AP 指向艏垂线 FP 为正 (x ≥ 0)。点击查看详情">?</button></label>
+                                <input type="number" id="inp-x" value="50.0" step="1.0" class="form-control" required>
+                            </div>
+                            <div class="form-group">
+                                <label>横向 y (m，距CL): <button type="button" class="btn-help-icon"
+                                        data-schematic="coord_y"
+                                        title="横向坐标 y: 沿船宽方向，中线面 CL 指向左舷为正(+y)，右舷为负(-y)。点击查看详情">?</button></label>
+                                <input type="number" id="inp-y" value="10.0" step="0.5" class="form-control" required>
+                            </div>
+                            <div class="form-group">
+                                <label>垂向 z (m，距BL): <button type="button" class="btn-help-icon"
+                                        data-schematic="coord_z"
+                                        title="垂向坐标 z: 沿型深方向，由基线 BL 垂直向上为正 (z ≥ 0)。点击查看详情">?</button></label>
+                                <input type="number" id="inp-z" value="12.0" step="0.5" class="form-control" required>
+                            </div>
+                        </div>
+
+                        <div class="form-grid-2" style="margin-top: 10px;">
+                            <div class="form-group">
+                                <label>初稳性高 GM (m): <button type="button" class="btn-help-icon"
+                                        data-schematic="stability_gm"
+                                        title="初稳性高 GM: 横摇周期核心参数，一般船舶默认 0.07B，油船 0.12B，集装箱船 0.05B~0.11B，最小 0.05B。点击查看详情">?</button></label>
+                                <input type="number" id="inp-GM" value="2.254" step="0.01" class="form-control"
+                                    placeholder="留空默认 0.07B (≥0.05B)">
+                            </div>
+                            <div class="form-group">
+                                <label>横摇惯性半径 kr (m): <button type="button" class="btn-help-icon"
+                                        data-schematic="roll_radius_kr"
+                                        title="横摇回转半径 kr: 一般船舶默认 0.39B，压载油船 0.35B。点击查看详情">?</button></label>
+                                <input type="number" id="inp-kr" value="12.558" step="0.01" class="form-control"
+                                    placeholder="留空默认 0.39B">
+                            </div>
+                        </div>
+
+                        <div class="form-grid-2" style="margin-top: 10px;">
+                            <div class="form-group">
+                                <label>工况系数 f_ps: <button type="button" class="btn-help-icon" data-schematic="coef_fps"
+                                        title="工况系数 f_ps: 极限强度工况取 1.00，疲劳评估取 0.50。点击查看详情">?</button></label>
+                                <select id="inp-f_ps" class="form-control">
+                                    <option value="1.0" selected>1.00 (极限强度评估工况 Strength)</option>
+                                    <option value="0.5">0.50 (疲劳评估工况 Fatigue)</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>舭龙骨系数 f_BK: <button type="button" class="btn-help-icon" data-schematic="coef_fbk"
+                                        title="舭龙骨系数 f_BK: 设有舭龙骨取 1.00，未设取 1.20 (横摇角放大20%)。点击查看详情">?</button></label>
+                                <select id="inp-f_BK" class="form-control">
+                                    <option value="1.0" selected>1.00 (设有舭龙骨 With Bilge Keel)</option>
+                                    <option value="1.2">1.20 (未设舭龙骨 Without Bilge Keel)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="form-group" style="margin-top: 10px;">
+                            <label class="checkbox-label"
+                                style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; color: #334155;">
+                                <input type="checkbox" id="inp-is_fatigue" style="width: 16px; height: 16px;">
+                                <span>按疲劳评估工况校核 (自动将工况系数 f_ps 置为 0.50)</span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 卡片 3: 空间多点 Excel 批量加速度计算 -->
+                <div class="card" style="margin-top: 14px;">
+                    <div class="card-header">
+                        <span class="card-title">【3. 空间多点 Excel 批量加速度计算】</span>
+                        <button type="button" class="btn-help-icon" data-schematic="batch_info"
+                            title="批量多点计算: 支持导入全船各肋位/甲板点坐标批量计算与转置对比。点击查看详情">?</button>
+                    </div>
+                    <div class="card-body">
+                        <div class="drop-zone" id="drop-zone-motion">
+                            <div style="font-size: 24px; margin-bottom: 6px;">📥</div>
+                            <div style="font-weight: 600; color: #1e293b;">点击或拖拽全船各空间位置点 Excel 表格至此处批量计算</div>
+                            <div style="font-size: 12px; color: #64748b; margin-top: 4px;">支持 .xlsx, .xls 与 .csv 格式自动解析
+                            </div>
+                        </div>
+                        <div
+                            style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                            <div id="batch-status-motion"
+                                style="margin-bottom: 0; font-weight: 600; font-size: 13px; display: none;"></div>
+                            <div class="batch-view-toggle" id="batch-toggle-motion" style="display:none; gap:6px;">
+                                <button type="button" class="btn btn-sm btn-primary" id="btn-toggle-transposed"
+                                    style="font-size:11.5px; padding:2px 8px;">🔄 转置对比表 (推荐)</button>
+                                <button type="button" class="btn btn-sm btn-outline" id="btn-toggle-flat"
+                                    style="font-size:11.5px; padding:2px 8px;">📋 标准宽表</button>
+                            </div>
+                        </div>
+                        <div class="batch-table-wrapper" id="batch-table-wrapper-motion" style="display: none;">
+                            <table class="batch-table" id="batch-table-motion">
+                                <thead id="batch-thead-motion"></thead>
+                                <tbody id="batch-tbody-motion"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- 右侧计算校核结果区 -->
+            <div class="workspace-col-right">
+
+                <!-- 核心包络加速度指标摘要条 -->
+                <div class="summary-badge-bar" id="summary-bar">
+                    <div class="summary-badge-item">
+                        <div class="s-label">纵向包络 a_x_env</div>
+                        <div class="s-value highlight-red" id="sum-ax">-</div>
+                    </div>
+                    <div class="summary-badge-item">
+                        <div class="s-label">横向包络 a_y_env</div>
+                        <div class="s-value highlight-red" id="sum-ay">-</div>
+                    </div>
+                    <div class="summary-badge-item">
+                        <div class="s-label">垂向包络 a_z_env</div>
+                        <div class="s-value highlight-red" id="sum-az">-</div>
+                    </div>
+                    <div class="summary-badge-item">
+                        <div class="s-label">横摇周期 T_θ</div>
+                        <div class="s-value highlight-blue" id="sum-ttheta">-</div>
+                    </div>
+                    <div class="summary-badge-item">
+                        <div class="s-label">横摇幅值 θ</div>
+                        <div class="s-value highlight-blue" id="sum-theta">-</div>
+                    </div>
+                    <div class="summary-badge-item">
+                        <div class="s-label">纵摇周期 T_φ</div>
+                        <div class="s-value highlight-blue" id="sum-tphi">-</div>
+                    </div>
+                    <div class="summary-badge-item">
+                        <div class="s-label">纵摇幅值 φ</div>
+                        <div class="s-value highlight-blue" id="sum-phi">-</div>
+                    </div>
+                </div>
+
+                <!-- 计算校核结果展示卡片 -->
+                <div class="card">
+                    <div class="card-header"
+                        style="display: flex; justify-content: space-between; align-items: center;">
+                        <span class="card-title">【计算校核结果】</span>
+                        <div class="result-header-actions" style="display: flex; gap: 8px;">
+                            <button class="btn btn-sm btn-outline" id="btn-export-md" title="导出规范计算书为 Markdown 格式">
+                                📄 导出 Markdown
+                            </button>
+                            <button class="btn btn-sm btn-outline" id="btn-export-docx"
+                                title="导出专业 Word 格式规范计算报告 (.docx)">
+                                📑 导出 Word
+                            </button>
+                        </div>
+                    </div>
+                    <div class="card-body">
+
+                        <!-- 二级视图切换按钮 -->
+                        <div class="sub-tabs-bar">
+                            <button class="sub-tab-btn active" id="tab-btn-report">
+                                📄 规范计算书
+                            </button>
+                            <button class="sub-tab-btn" id="tab-btn-table">
+                                📊 关键指标表格
+                            </button>
+                        </div>
+
+                        <!-- 视图 1: Markdown 规范计算书 -->
+                        <div id="view-report" class="sub-tab-content active">
+                            <div id="report-content" class="markdown-body" style="min-height: 400px;">
+                                <div style="text-align: center; color: #94a3b8; padding: 60px 0;">
+                                    点击上方“⚡ 立即校核计算”即可在此呈现规范计算书...
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 视图 2: 关键指标表格 -->
+                        <div id="view-table" class="sub-tab-content">
+                            <div class="table-responsive">
+                                <table class="data-table" id="indicators-table">
+                                    <thead>
+                                        <tr>
+                                            <th>指标参数名称</th>
+                                            <th style="text-align:center;">符号</th>
+                                            <th style="text-align:center;">计算结果数值</th>
+                                            <th style="text-align:center;">单位</th>
+                                            <th>规范依据条文</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="indicators-tbody">
+                                        <tr>
+                                            <td colspan="5"
+                                                style="text-align: center; color: #94a3b8; padding: 30px 0;">
+                                                请先点击上方“⚡ 立即校核计算”
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- 规范图例与条文释义弹窗 (Modal) -->
+    <div id="modal-schematic" class="modal-overlay" style="display: none;">
+        <div class="modal-content" style="max-width: 820px; width: 92vw; max-height: 90vh;">
+            <div class="modal-header">
+                <h3 id="modal-title" class="modal-title"
+                    style="margin: 0; font-size: 16px; font-weight: 700; color: #1e293b;">规范图例与条文释义</h3>
+                <button type="button" class="modal-close" id="modal-close-btn">&times;</button>
+            </div>
+            <div class="modal-body" id="modal-body-content" style="padding: 16px 20px; overflow-y: auto;">
+                <div id="modal-img-container" style="margin-bottom: 14px; display: none;"></div>
+                <div id="modal-desc"
+                    style="background: #f8fafc; border-left: 4px solid #2563eb; padding: 14px 18px; border-radius: 6px; font-size: 13.5px; line-height: 1.8; color: #334155; white-space: pre-wrap;">
+                </div>
+            </div>
+            <div class="modal-footer"
+                style="padding: 12px 20px; border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end;">
+                <button type="button" class="btn btn-primary" id="btn-modal-confirm">我知道了 (Close)</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 统一前端控制器 JS 引用 -->
+    <script src="js/api.js?v=20261118_v4"></script>
+    <script src="js/app.js?v=20261118_v4"></script>
+</body>
+
+</html>

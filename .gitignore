@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# Build outputs
+build/
+dist/
+*.exe
+
+# Node
+node_modules/
+
+# Browser profiles / local debug artifacts
+.edge_profile/
+.edge_verify_profile/
+
+# Environment / secrets
+.env
+.env.*
+
+# OS / IDE
+Thumbs.db
+.DS_Store
+.vscode/
+.idea/
